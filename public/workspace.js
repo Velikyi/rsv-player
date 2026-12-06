@@ -88,7 +88,7 @@ async function updateProjectLogo(project){
 
 // Share the available viewport height across previews, preserving 16:9.
 function fitProgramPreviews(){
- const column=document.getElementById('programPreviews'),panels=[...column.querySelectorAll('.output-preview')].filter(p=>!p.hidden);
+ const column=document.getElementById('programPreviews'),panels=[...column.querySelectorAll('.output-preview')].filter(p=>p.id!=='selectedPreviewPanel'&&!p.hidden);
  const style=getComputedStyle(column),padding=parseFloat(style.paddingTop)+parseFloat(style.paddingBottom);
  let overhead=padding;
  for(const panel of panels){const box=panel.querySelector('.preview'),s=getComputedStyle(panel);overhead+=panel.getBoundingClientRect().height-box.getBoundingClientRect().height+parseFloat(s.marginTop)+parseFloat(s.marginBottom);}
