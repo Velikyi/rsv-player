@@ -36,15 +36,22 @@ function portInUse(port) {
 }
 
 function npmBinary() {
-  for (const candidate of ['/opt/homebrew/bin/npm', '/usr/local/bin/npm', 'npm']) {
-    if (candidate === 'npm' || fs.existsSync(candidate)) return candidate;
+  // Prefer the npm that PATH resolves (it matches the active node). Only fall back
+  // to an absolute install when PATH has none, and then add its directory to PATH.
+  const probe = spawnSync('npm', ['--version'], { stdio: 'ignore', env: process.env });
+  if (probe.status === 0) return 'npm';
+  for (const candidate of ['/usr/local/bin/npm', '/opt/homebrew/bin/npm']) {
+    if (fs.existsSync(candidate)) return candidate;
   }
   return 'npm';
 }
 
 function run(command, args, { allowFail = false } = {}) {
   console.log(`\n$ ${command} ${args.join(' ')}`);
-  const result = spawnSync(command, args, { cwd: root, stdio: 'inherit' });
+  const env = path.basename(command) === 'npm' && path.isAbsolute(command)
+    ? { ...process.env, PATH: `${path.dirname(command)}:${process.env.PATH}` }
+    : process.env;
+  const result = spawnSync(command, args, { cwd: root, stdio: 'inherit', env });
   if (result.status !== 0 && !allowFail) throw new Error(`${command} ${args.join(' ')} failed`);
   return result.status === 0;
 }

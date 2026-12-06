@@ -1,7 +1,26 @@
 {
-  "name": "html-player", "version": "0.1.0", "private": true,
+  "name": "html-player",
+  "version": "0.1.1",
+  "private": true,
   "description": "Layered HTML graphics playout for live production",
   "main": "src/main.cjs",
-  "scripts": { "start": "electron .", "dev": "node src/server.cjs", "build:native": "node scripts/build-native.cjs", "test": "node --test", "check": "node scripts/check-syntax.cjs", "doctor": "node scripts/doctor.cjs", "data:export": "node scripts/data-export.cjs", "data:import": "node scripts/data-import.cjs", "agent:claim": "node scripts/agent-lock.cjs claim", "agent:release": "node scripts/agent-lock.cjs release", "agent:status": "node scripts/agent-lock.cjs status", "update": "node scripts/update.cjs", "release": "node scripts/release.cjs", "prepare": "node scripts/setup-repo.cjs" },
-  "devDependencies": { "electron": "^42.0.0" }
+  "scripts": {
+    "start": "electron .",
+    "dev": "node src/server.cjs",
+    "build:native": "node scripts/build-native.cjs",
+    "test": "node --test",
+    "check": "node scripts/check-syntax.cjs",
+    "doctor": "node scripts/doctor.cjs",
+    "data:export": "node scripts/data-export.cjs",
+    "data:import": "node scripts/data-import.cjs",
+    "agent:claim": "node scripts/agent-lock.cjs claim",
+    "agent:release": "node scripts/agent-lock.cjs release",
+    "agent:status": "node scripts/agent-lock.cjs status",
+    "update": "node scripts/update.cjs",
+    "release": "node scripts/release.cjs",
+    "prepare": "node scripts/setup-repo.cjs"
+  },
+  "devDependencies": {
+    "electron": "^42.0.0"
+  }
 }
