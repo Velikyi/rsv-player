@@ -153,6 +153,7 @@ function applyArchive(archive) {
       '-a',
       '--exclude', '.git', '--exclude', '.local', '--exclude', 'media', '--exclude', 'artifacts',
       '--exclude', 'tmp', '--exclude', 'node_modules', '--exclude', 'native/bin', '--exclude', '.agents',
+      '--exclude', 'public/templates', '--exclude', 'public/assets',
       `${source}/`, `${root}/`,
     ], { stdio: 'inherit' });
     if (synced.status !== 0) throw new Error('Could not copy the release over this checkout');
