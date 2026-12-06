@@ -1,0 +1,33 @@
+#!/usr/bin/env node
+// Blocks project data, build output and oversized blobs from entering history.
+const fs = require('node:fs');
+const path = require('node:path');
+const { execFileSync } = require('node:child_process');
+
+const LIMIT = 5 * 1024 * 1024;
+const blocked = /^(\.local|media|artifacts|tmp|node_modules|native\/bin)\//;
+
+let files = [];
+try {
+  files = execFileSync('git', ['diff', '--cached', '--name-only', '-z'], { encoding: 'utf8' })
+    .split('\0').filter(Boolean);
+} catch {
+  process.exit(0);
+}
+
+const problems = [];
+for (const file of files) {
+  if (blocked.test(file)) problems.push(`${file} (project data or build output)`);
+  else {
+    try {
+      if (fs.statSync(path.resolve(file)).size > LIMIT) problems.push(`${file} (larger than 5 MiB)`);
+    } catch {}
+  }
+}
+
+if (problems.length) {
+  console.error('Refusing to commit:');
+  for (const problem of problems) console.error(`  - ${problem}`);
+  console.error('\nMove project data with npm run data:export, and keep build output out of git.');
+  process.exit(1);
+}

@@ -1,0 +1,117 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="color-scheme" content="dark" />
+    <style>
+        @font-face {
+    font-family: Nabi;
+    src: url("christmas/fonts/nabi-no-ss-ligature.ttf") format("truetype");
+}
+      html,
+      body {
+        margin: 0;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: transparent;
+      }
+      .lyrics {
+        position: absolute;
+        left: 120px;
+        right: 120px;
+        bottom: 120px;
+        height: 128px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        font:
+          400 64px/1 Nabi,
+          serif;
+        color: white;
+        white-space: pre;
+        text-shadow:
+          0 3px 8px #000,
+          0 0 3px #000;
+        opacity: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="lyrics"></div>
+    <div class="lyrics"></div>
+    <script>
+      const nodes = [...document.querySelectorAll(".lyrics")];
+      let current = "",
+        live = false,
+        front = 0;
+      const animations = new Map();
+      let fontSize = 64, lift = 120;
+      function setLayout(data) {
+        fontSize = Number.isFinite(data.fontSize) ? Math.max(24, Math.min(160, data.fontSize)) : 64;
+        lift = Number.isFinite(data.lift) ? Math.max(0, Math.min(800, data.lift)) : 120;
+        for (const node of nodes) { node.style.bottom = lift + "px"; node.style.height = (fontSize * 2) + "px"; setText(node, node.textContent); }
+      }
+      document.fonts.ready.then(() => { for (const node of nodes) setText(node, node.textContent); });
+      function fade(node, to, duration = 400) {
+        const from = getComputedStyle(node).opacity;
+        animations.get(node)?.cancel();
+        const animation = node.animate([{ opacity: from }, { opacity: to }], {
+          duration,
+          fill: "forwards",
+          easing: "ease-in-out",
+        });
+        animations.set(node, animation);
+      }
+      function setText(node, text) {
+        node.style.fontSize = fontSize + "px";
+        node.textContent = text;
+        if (node.scrollWidth > node.clientWidth)
+          node.style.fontSize = `${(fontSize * node.clientWidth) / node.scrollWidth}px`;
+      }
+      function change(text) {
+        const outgoing = nodes[front];
+        front = 1 - front;
+        const incoming = nodes[front];
+        animations.get(incoming)?.cancel();
+        incoming.style.opacity = "0";
+        setText(incoming, text);
+        fade(outgoing, 0);
+        fade(incoming, text ? 1 : 0);
+      }
+      window.update = (json) => {
+        const data = JSON.parse(json);
+        setLayout(data);
+        const text = String(data.text || "");
+        if (text === current) return;
+        current = text;
+        if (live) change(text);
+        else setText(nodes[front], text);
+      };
+      window.play = () => {
+        live = true;
+        setText(nodes[front], current);
+        fade(nodes[front], current ? 1 : 0);
+      };
+      window.stop = () => {
+        live = false;
+        for (const node of nodes) fade(node, 0);
+      };
+      window.preview = (json) => {
+        live = false;
+        const data = JSON.parse(json);
+        setLayout(data);
+        current = String(data.text || "");
+        for (const node of nodes) {
+          animations.get(node)?.cancel();
+          node.style.opacity = "0";
+          node.textContent = "";
+        }
+        setText(nodes[front], current);
+        nodes[front].style.opacity = current ? "1" : "0";
+      };
+    </script>
+    <script src="/template-api.js"></script>
+  </body>
+</html>

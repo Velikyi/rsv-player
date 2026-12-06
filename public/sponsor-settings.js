@@ -1,0 +1,7 @@
+let state,mode='edit',dragCue=null;const query=new URLSearchParams(location.search),$=id=>document.getElementById(id),el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
+function options(select,items,value){select.replaceChildren(...items.map(i=>new Option(i.name,i.id)));select.value=value;}
+function scope(full){const p=full.projects.find(p=>p.id===query.get('project')),r=p.rundowns.find(r=>r.id===query.get('rundown'));return{...full,projectId:p.id,rundownId:r.id,rundown:query.get('lane')==='sponsor'&&!r.unified?r.sponsorCues||[]:r.cues};}
+async function send(input){const r=await fetch('/api/command',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...input,rundownId:query.get('rundown'),lane:query.get('lane')})}),d=await r.json();if(!r.ok){$('message').textContent=d.error;return null;}state=scope(d);$('message').textContent='Saved';render();return state;}
+function render(){const cue=state.rundown.find(c=>c.id===query.get('cue'));if(!cue){$('message').textContent='Cue no longer exists';return;}const card=el('article');card.append(el('div',undefined,'cue-top'));$('settingsContent').replaceChildren(card);sponsorOpen.add(cue.id);renderSpecialSettings(cue,card);}
+(async()=>{await readMedia();state=scope(await(await fetch('/api/state')).json());render();})();
+addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();parent.postMessage({type:'html-player-close-settings'},location.origin);}});

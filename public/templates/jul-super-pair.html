@@ -1,0 +1,15 @@
+<!doctype html><html lang="no"><head><meta charset="utf-8"><meta name="color-scheme" content="dark"><title>Jul · Two names</title><link rel="stylesheet" href="christmas/super.css"><style>.side{position:absolute;inset:0;width:1920px;height:1080px;pointer-events:none}html,body{background:transparent}</style></head><body><div id="left" class="side"></div><div id="right" class="side"></div><script src="christmas/super.js"></script><script>
+let data={leftText:'Regine Oen Rong',rightText:'Erica P. Eide'},generation=0,live=false,timer,ready=new Set();
+const hosts=[document.getElementById('left'),document.getElementById('right')];
+const scenes=hosts.map((host,index)=>{
+ const shadow=host.attachShadow({mode:'open'});shadow.innerHTML='<link rel="stylesheet" href="christmas/super.css"><style>:host{color:#fff8eb}.scene{position:absolute;inset:0;width:1920px;height:1080px;'+(index?'transform:scaleX(-1);':'')+'}</style><div class="scene" data-layout="name"><div id="graphic"><div id="concert" class="text"></div><div id="name" class="text"></div><div id="title" class="text"></div><div id="rule"><span id="anchor"></span></div><div id="effects"><span id="flare"></span></div></div></div>';
+ return createChristmasSuper(shadow.querySelector('.scene'),{layout:'name',maxWidth:740,mirrorText:Boolean(index),onReady:()=>{if(!live)return;ready.add(index);if(ready.size===2)window.htmlPlayerReady?.();}});
+});
+const loaded=Promise.all(hosts.map(host=>new Promise(resolve=>{const sheet=host.shadowRoot.querySelector('link');sheet.addEventListener('load',resolve,{once:true});if(sheet.sheet)resolve();}))).then(()=>document.fonts.ready);
+window.htmlPlayerManualReady=true;window.htmlPlayerStopDuration=2650;
+const payload=index=>JSON.stringify({line1:index?data.rightText:data.leftText,_superSizing:data._superSizing});
+window.update=raw=>{data={...data,...JSON.parse(raw||'{}')};scenes.forEach((scene,index)=>scene.update(payload(index)));};
+window.play=async()=>{const token=++generation;live=true;ready.clear();clearTimeout(timer);await loaded;if(token!==generation)return;scenes.forEach((scene,index)=>scene.update(payload(index)));scenes[0].play();timer=setTimeout(()=>{if(token===generation&&live)scenes[1].play();},350);};
+window.stop=()=>{live=false;const token=++generation;clearTimeout(timer);scenes[0].stop();timer=setTimeout(()=>{if(token===generation&&!live)scenes[1].stop();},350);};
+window.preview=async raw=>{live=false;const token=++generation;clearTimeout(timer);update(raw);await loaded;if(token!==generation)return;scenes.forEach((scene,index)=>scene.preview(payload(index)));};
+</script><script src="/template-api.js"></script></body></html>

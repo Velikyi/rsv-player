@@ -1,0 +1,20 @@
+node_modules/
+.DS_Store
+dist/
+
+# Project data (move with npm run data:export / data:import)
+.local/
+media/
+artifacts/
+tmp/
+
+# Build output
+native/bin/
+
+# Local agent coordination lock
+.agents/
+
+# Data archives and migration backups
+rsv-data-*.tar
+rsv-data-*.tar.gz
+*.bak-*

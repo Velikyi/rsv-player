@@ -1,0 +1,29 @@
+@font-face{font-family:Nabi;src:url(fonts/nabi-no-ss-ligature.ttf)}@font-face{font-family:Christmas;src:url(fonts/christmas-elegant.ttf)}
+html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:transparent;color:#fff8eb}*{box-sizing:border-box}#graphic{position:absolute;left:140px;bottom:106px;width:1120px;opacity:0}#concert{font:46px/1.2 Christmas,serif;color:#e7c98a;margin:0 0 12px 0;padding-top:8px;white-space:nowrap}#name{font:64px/1.18 Nabi,serif;margin:0;white-space:nowrap;letter-spacing:.3px}#title{font:31px/1.35 Nabi,serif;margin:12px 0 0;white-space:nowrap;color:#e8dfcb;letter-spacing:.5px}.text{text-shadow:0 2px 5px #000c,0 0 2px #000c;width:max-content;max-width:1120px;transform-origin:left center}#rule{position:relative;width:790px;height:1px;margin:22px 0 0;background:linear-gradient(90deg,#d8b567b0,#d8b56755 65%,transparent)}#anchor{position:absolute;left:-12px;top:-6px;width:13px;height:13px;color:#e7cb91;filter:drop-shadow(0 0 3px #efd19b55)}#effects{position:absolute;left:-30px;top:-10px;width:1100px;height:200px;pointer-events:none}.glint{position:absolute;color:#fff1ca;opacity:0;filter:drop-shadow(0 0 4px #e9c57aaa)}#flare{position:absolute;left:0;top:62px;width:96px;height:36px;opacity:0;background:radial-gradient(ellipse,#fff9e8bb 0%,#e7c57c44 18%,#d5a4500d 45%,transparent 70%)}[hidden]{display:none!important}body[data-layout=title-name] #title{font-size:60px;margin:0;color:#fff8eb}body[data-layout=title-name] #name{font-size:32px;margin-top:12px;color:#e8dfcb}
+#ambient{position:absolute;left:-20px;top:-23px;width:900px;height:46px;pointer-events:none}.ambient-glow{position:absolute;width:145px;height:44px;opacity:0;background:radial-gradient(ellipse,#f2d7a53d,transparent 68%)}.dust{position:absolute;width:3px;height:3px;border-radius:50%;background:#fff1cb;box-shadow:0 0 5px 2px #e9bc6944;opacity:0}
+
+#concert{display:none}#copy{position:relative}#title{font-family:Christmas,serif;font-size:44px;line-height:1.2;margin-top:14px;color:#e7c98a}body[data-layout=title-name] #title{font-family:Nabi,serif;font-size:60px;color:#fff8eb}body[data-layout=title-name] #name{font-family:Christmas,serif;font-size:44px;color:#e7c98a}#rule{margin-top:18px}#anchor{width:8px;height:8px;left:-4px;top:-4px}#effects{left:0;top:0;height:150px}#flare{left:-70px;top:6px;width:140px;height:76px;background:radial-gradient(ellipse,#fffceb 0%,#fff0cecc 3%,#efd19b66 11%,#ddb36622 32%,transparent 69%);filter:drop-shadow(0 0 7px #eac68188)}#flare::before,#flare::after{content:'';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:linear-gradient(90deg,transparent,#fff3d9,transparent)}#flare::before{width:112px;height:2px}#flare::after{width:2px;height:46px;background:linear-gradient(transparent,#fff9e5,transparent)}.dust{width:4px;height:4px;box-shadow:0 0 6px 2px #e9bc6966}#ambient{top:-30px;height:64px}.ambient-glow{height:54px;background:radial-gradient(ellipse,#f2d7a566,transparent 68%)}
+
+#flare{left:-42px;top:-42px;width:84px;height:84px;background:radial-gradient(circle,#fffdf0 0%,#fff3dccc 4%,#f5d99b88 10%,#e8bd6344 23%,#d4a44b18 42%,transparent 70%)}#flare::before{width:85px;height:1px}#flare::after{height:62px;width:1px}
+
+#copy{z-index:1}#rule{z-index:0}#effects{z-index:3;isolation:isolate}.glint{filter:drop-shadow(0 0 5px #f1cf8aaa)}#flare{z-index:2}
+
+@property --reveal{syntax:'<length>';inherits:false;initial-value:0px}
+
+@property --erase{syntax:'<length>';inherits:false;initial-value:-20px}.stop-dust{position:absolute;width:1200px;pointer-events:none;z-index:10}.stop-dust .dust{position:absolute}
+/* Allow the shared reveal mask to cover the glow and dust below the accent. */
+#copy{padding-bottom:64px;margin-bottom:-64px}
+/* Keep the outgoing feather mask clear of the ambient glow's lower edge. */
+#graphic{padding-bottom:80px;margin-bottom:-80px}
+
+#ambient .dust{background:radial-gradient(circle,#fff2cdcc 0%,#f6d89988 18%,#e9bf6d44 38%,transparent 72%);box-shadow:none;border-radius:50%;filter:drop-shadow(0 0 3px #e6bd6b33)}
+
+.stop-speck{background:radial-gradient(circle,#fff4d8 0%,#edd09199 25%,transparent 72%);box-shadow:0 0 4px #e9c57a55}.stop-dust .glint{position:absolute;color:#fff1ca;filter:drop-shadow(0 0 4px #e9c57a88)}
+
+/* Broad, low-opacity shading for legibility over bright live pictures. */
+#graphic{isolation:isolate;z-index:1}
+#backdrop{opacity:0;position:absolute;left:-140px;top:0;z-index:0;pointer-events:none}
+.row-shadow{position:absolute;background:radial-gradient(ellipse closest-side,rgba(0,0,0,.14) 0%,rgba(0,0,0,.115) 40%,rgba(0,0,0,.054) 65%,rgba(0,0,0,.013) 85%,transparent 100%)}
+
+/* Line 2 is slightly smaller; the primary line remains unchanged. */
+body:not([data-layout=title-name]) #title,body[data-layout=title-name] #name{font-size:40px}

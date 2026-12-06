@@ -1,0 +1,58 @@
+[
+ {
+  "name": "No colour",
+  "value": ""
+ },
+ {
+  "name": "Light orange",
+  "value": "#FFCC78"
+ },
+ {
+  "name": "Orange",
+  "value": "#FFAB33"
+ },
+ {
+  "name": "Yellow",
+  "value": "#F4D600"
+ },
+ {
+  "name": "Light green",
+  "value": "#77C785"
+ },
+ {
+  "name": "Green",
+  "value": "#339E4E"
+ },
+ {
+  "name": "Light blue",
+  "value": "#779BE7"
+ },
+ {
+  "name": "Blue",
+  "value": "#3E75E8"
+ },
+ {
+  "name": "Light red",
+  "value": "#FF7878"
+ },
+ {
+  "name": "Red",
+  "value": "#ED3333"
+ },
+ {
+  "name": "Light violet",
+  "value": "#A790F5"
+ },
+ {
+  "name": "Violet",
+  "value": "#8064E1"
+ },
+ {
+  "name": "Grey",
+  "value": "#9d9d9d"
+ },
+ {
+  "name": "White",
+  "value": "#ececec"
+ }
+]

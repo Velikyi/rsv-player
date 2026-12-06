@@ -1,0 +1,15 @@
+const {app,BrowserWindow}=require('electron'),assert=require('node:assert/strict'),fs=require('node:fs'),{createServer}=require('../src/server.cjs');
+app.whenReady().then(async()=>{const server=createServer();let win;try{
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port;
+ const command=async input=>{const r=await fetch(base+'/api/command',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input)});return r.json();};
+ await command({action:'group-add',name:'Unverified speakers',beforeId:'super'});
+ win=new BrowserWindow({show:false,width:1000,height:750,webPreferences:{offscreen:true,backgroundThrottling:false}});await win.loadURL(base+'/controller.html?pane=graphics&layout=integrated');await new Promise(r=>setTimeout(r,500));
+ await win.webContents.executeJavaScript(`document.getElementById('edit').click();document.querySelector('.cue-card .cue-name').textContent='Sander Breivik?';document.querySelector('.cue-card').parentElement.querySelector('.cue-review').click()`);await new Promise(r=>setTimeout(r,300));
+ const inspect=()=>win.webContents.executeJavaScript(`(()=>{const card=document.querySelector('.cue-card'),shell=card.parentElement,b=shell.querySelector('.cue-review'),r=card.querySelector('.cue-name').getBoundingClientRect(),style=getComputedStyle(card,'::after');return {marked:card.classList.contains('needs-review'),pressed:b.getAttribute('aria-pressed'),opacity:getComputedStyle(b).opacity,visibility:getComputedStyle(b).visibility,position:{x:r.x,y:r.y},animation:style.animationName,stripes:style.backgroundImage,border:style.paddingTop,background:style.backgroundPosition,rail:shell.querySelector('.cue-rail').getBoundingClientRect().height,groupHeight:document.querySelector('.cue-group-heading').getBoundingClientRect().height}})()`);
+ const edit=await inspect();assert.ok(edit.marked);assert.equal(edit.opacity,'1');assert.equal(edit.pressed,'true');assert.equal(edit.animation,'none');assert.equal(edit.border,'4px');assert.ok(edit.stripes.includes('rgb(255, 223, 0)'));assert.equal(edit.groupHeight,28);
+ await new Promise(r=>setTimeout(r,170));assert.equal((await inspect()).background,edit.background);
+ fs.writeFileSync('artifacts/crescat/review-warning-edit.png',(await win.webContents.capturePage()).toPNG());
+ await win.webContents.executeJavaScript(`document.getElementById('run').click()`);const run=await inspect();assert.equal(run.visibility,'visible');assert.ok(run.marked);assert.equal(run.position.x,edit.position.x);
+ await win.reload();await new Promise(r=>setTimeout(r,350));assert.ok((await inspect()).marked);await win.webContents.executeJavaScript(`document.getElementById('edit').click();document.querySelector('.cue-card').parentElement.querySelector('.cue-review').click()`);await new Promise(r=>setTimeout(r,250));assert.equal((await inspect()).marked,false);
+ console.log(JSON.stringify({result:'PASS',edit,run}));
+ }catch(e){console.error(e);process.exitCode=1;}finally{win?.destroy();server.closeAllConnections();server.close();app.exit(process.exitCode||0);}});

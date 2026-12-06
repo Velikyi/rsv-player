@@ -1,0 +1,64 @@
+const { app, BrowserWindow, Menu, Tray, nativeImage, shell } = require('electron');
+const path = require('node:path');
+const { createServer } = require('./server.cjs');
+const { Hardware } = require('./hardware.cjs');
+const playerUserData=app.getPath('userData');app.setName('RSV Player');app.setPath('userData',playerUserData);
+const hardware = new Hardware();
+app.commandLine.appendSwitch('force-device-scale-factor', '1');
+app.commandLine.appendSwitch('autoplay-policy','no-user-gesture-required');
+let server, base, tray, quitting = false, hardwarePoll, controllerWindow;
+if (!app.requestSingleInstanceLock()) app.quit();
+function controller() {
+  if(controllerWindow&&!controllerWindow.isDestroyed()){
+    if(controllerWindow.isMinimized())controllerWindow.restore();
+    controllerWindow.show();controllerWindow.focus();app.focus({steal:true});return;
+  }
+  const window=controllerWindow=new BrowserWindow({show:false,width:1440,height:950,backgroundColor:'#101319',title:'RSV Player',webPreferences:{nodeIntegration:false,contextIsolation:true,sandbox:true}});
+  window.once('ready-to-show',()=>{if(!quitting){window.show();window.focus();app.focus({steal:true});}});
+  window.loadURL(`${base}/rundown.html`);
+  window.on('close',event=>{if(!quitting){event.preventDefault();window.hide();}});
+  window.on('closed',()=>{if(controllerWindow===window)controllerWindow=null;});
+  window.webContents.setWindowOpenHandler(()=>({action:'deny'}));
+}
+
+const programWindows=new Map();
+function output(channel = 1) {
+  const existing=programWindows.get(channel);
+  const reveal=window=>{if(window.isDestroyed()||quitting)return;if(window.isMinimized())window.restore();window.show();window.focus();app.focus({steal:true});};
+  if(existing&&!existing.isDestroyed()){reveal(existing);return existing;}
+  const window = new BrowserWindow({ show:false,width:1920,height:1080,transparent:true,backgroundColor:'#00000000',frame:false,title:`RSV Player — ${channel===2?'VB / STK':'Graphics'} program`,webPreferences:{nodeIntegration:false,contextIsolation:true,sandbox:true} });
+  programWindows.set(channel,window);
+  window.once('ready-to-show',()=>reveal(window));
+  window.on('closed',()=>{if(programWindows.get(channel)===window)programWindows.delete(channel);});
+  window.webContents.setWindowOpenHandler(()=>({action:'deny'}));
+  window.loadURL(`${base}/output.html?channel=${channel}&view=${channel===2?'media':'graphics'}`);
+  return window;
+}
+
+app.whenReady().then(() => {
+  if(process.platform==='darwin'){app.setActivationPolicy('regular');app.dock.show();}
+  server = createServer({ storage: path.join(app.getPath('userData'), 'project.json'), hardware });
+  server.listen(3100, '127.0.0.1', () => {
+    base = `http://127.0.0.1:${server.address().port}`;
+    controller();
+    hardware.configure(server.playoutState.channels, base).catch(error => { hardware.status.startup = { status: 'error', error: error.message }; });
+    hardwarePoll = setInterval(() => hardware.reconnect().catch(console.error), 5000);
+    Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: 'appMenu' }, { label: 'Output', submenu: [{ label: 'Graphics program', click: () => output(1) },{label:'VB / STK program',click:()=>output(2)}] }, { role: 'viewMenu' }]));
+    const icon=nativeImage.createFromPath(path.resolve(__dirname,'../assets/menu-barTemplate.png'));
+    icon.setTemplateImage(true);
+    tray=new Tray(icon);tray.setToolTip('RSV Player');
+    tray.setContextMenu(Menu.buildFromTemplate([
+      {label:'Show app',click:controller},
+      {label:'Open in browser',click:()=>shell.openExternal(`${base}/rundown.html`)},
+      {type:'separator'},
+      {label:'Graphics program',click:()=>output(1)},
+      {label:'VB / STK program',click:()=>output(2)},
+      {type:'separator'},
+      {label:'Quit RSV Player',click:()=>app.quit()}
+    ]));
+  });
+});
+app.on('window-all-closed', () => {});
+app.on('activate',()=>{if(base)controller();});
+app.on('second-instance',()=>{if(base)controller();});
+app.on('before-quit', () => { quitting = true; clearInterval(hardwarePoll); hardware.stop(); server?.close(); });

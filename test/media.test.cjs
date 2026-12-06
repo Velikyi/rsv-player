@@ -1,0 +1,7 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');const{createServer}=require('../src/server.cjs');
+test('media is streamed with byte ranges, proper MIME, and immutable local asset paths',async()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'html-player-media-')),server=createServer({mediaRoot:dir});
+ const a={id:'test',status:'ready',file:'playback.mp4',url:'/media/test/playback.mp4'};server.mediaLibrary.assets.test=a;fs.mkdirSync(path.join(dir,'test'));fs.writeFileSync(path.join(dir,'test','playback.mp4'),Buffer.from('0123456789'));
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));const base=`http://127.0.0.1:${server.address().port}`;
+ try{let r=await fetch(base+a.url,{headers:{Range:'bytes=2-5'}});assert.equal(r.status,206);assert.equal(r.headers.get('content-range'),'bytes 2-5/10');assert.equal(r.headers.get('content-type'),'video/mp4');assert.equal(await r.text(),'2345');r=await fetch(base+a.url,{headers:{Range:'bytes=100-'}});assert.equal(r.status,416);assert.equal((await fetch(base+'/media/test/original.mp4')).status,404);assert.equal((await fetch(base+'/api/media/upload?name=test.png',{method:'POST',headers:{Origin:'https://example.com'},body:'abc'})).status,403);}finally{server.closeAllConnections();await new Promise(r=>server.close(r));fs.rmSync(dir,{recursive:true,force:true});}
+});

@@ -1,0 +1,3 @@
+const {contextBridge,ipcRenderer}=require('electron');
+const mode=process.argv.includes('--mute-audio')?'muted':process.argv.includes('--native-audio')?'native':'system';
+contextBridge.exposeInMainWorld('nativeAudio',{mode,meter(peak){if(Array.isArray(peak)&&peak.length===2)ipcRenderer.send('html-player-meter',peak);},monitor:()=>ipcRenderer.invoke('html-player-monitor-config'),onMonitorVolume(callback){ipcRenderer.on('html-player-monitor-volume',(_event,value)=>callback(value));},monitorStatus(status){ipcRenderer.send('html-player-monitor-status',status);},write(buffer){if(mode==='native'&&buffer instanceof ArrayBuffer&&buffer.byteLength<=65536)ipcRenderer.send('html-player-audio',buffer);}});

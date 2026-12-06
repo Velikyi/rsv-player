@@ -1,0 +1,4 @@
+const fs=require('node:fs'),assert=require('node:assert/strict'),{restore,persisted}=require('../src/state.cjs');
+const file=process.argv[2],original=JSON.parse(fs.readFileSync(file)),saved=persisted(restore(original));
+for(const p of original.projects){const next=saved.projects.find(n=>n.id===p.id);for(const r of p.rundowns){const migrated=next.rundowns.find(n=>n.id===r.id);for(const c of [...r.cues,...(r.sponsorCues||[])]){const retained=migrated.cues.find(n=>n.id===c.id);assert.ok(retained,`Missing ${c.name}`);assert.equal(retained.name,c.name);assert.deepEqual(retained.data,c.data);assert.equal(retained.colour,c.colour);assert.equal(retained.needsReview,c.needsReview);}assert.equal(migrated.sponsorCues,undefined);assert.equal(migrated.unified,true);}}
+fs.writeFileSync(file,JSON.stringify(saved,null,2));console.log(JSON.stringify({result:'PASS',projects:saved.projects.length,shows:saved.projects.reduce((n,p)=>n+p.rundowns.length,0)}));
