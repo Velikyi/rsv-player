@@ -101,10 +101,11 @@ URLs: `http://127.0.0.1:3100/`, `/rundown.html`, `/settings.html`, `/output.html
 
 Two supported paths:
 
-1. **In-app releases** — **Help → Check for updates…** checks the latest GitHub
-   release. Choosing install quits the app, downloads the release archive, verifies
-   its SHA-256, syncs the code (never project data, media, templates or public assets),
-   runs `npm ci`, rebuilds the native helper when needed, and relaunches.
+1. **In-app releases** — **Settings → Application → Check for updates** (or
+   **Help → Check for updates…**) checks the latest GitHub release. Choosing install
+   quits the app, downloads the release archive, verifies its SHA-256, syncs the code
+   (never project data, media, templates or public assets), runs `npm ci`, rebuilds
+   the native helper when needed, and relaunches.
 2. **Git** — **Update.command** / `npm run update` pulls the branch, refreshes
    dependencies and rebuilds the helper.
 

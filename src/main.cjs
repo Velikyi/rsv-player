@@ -38,20 +38,27 @@ async function checkForUpdates() {
       message: `RSV Player ${latest} is available`,
       detail: `Installed: ${current}\n\n${String(release.body || '').slice(0, 800)}`,
     });
-    if (choice === 0) installUpdate();
+    if (choice === 0) beginInstall();
   } catch (error) {
     dialog.showErrorBox('Update check failed', error.message);
   }
 }
 
-function installUpdate() {
+function beginInstall() {
   const script = path.join(app.getAppPath(), 'scripts/update.cjs');
   spawn(process.execPath, [script, '--release', '--auto'], {
     cwd: app.getAppPath(), detached: true, stdio: 'ignore',
     env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
   }).unref();
-  quitting = true;
-  app.quit();
+  // Give the HTTP response time to flush before the window disappears.
+  setTimeout(() => { quitting = true; app.quit(); }, 300);
+}
+
+function restartApp() {
+  setTimeout(() => {
+    app.relaunch({ args: process.argv.slice(1) });
+    app.quit();
+  }, 300);
 }
 app.commandLine.appendSwitch('force-device-scale-factor', '1');
 app.commandLine.appendSwitch('autoplay-policy','no-user-gesture-required');
@@ -89,7 +96,7 @@ function output(channel = 1) {
 app.whenReady().then(() => {
   if(process.platform==='darwin'){app.setActivationPolicy('regular');app.dock.show();}
   powerBlock = powerSaveBlocker.start('prevent-app-suspension');
-  server = createServer({ storage: path.join(app.getPath('userData'), 'project.json'), hardware });
+  server = createServer({ storage: path.join(app.getPath('userData'), 'project.json'), hardware, actions: { installUpdate: beginInstall, restart: restartApp } });
   server.listen(3100, '127.0.0.1', () => {
     base = `http://127.0.0.1:${server.address().port}`;
     controller();

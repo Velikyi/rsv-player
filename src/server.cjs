@@ -5,8 +5,9 @@ const path = require('node:path');
 const {MediaLibrary}=require('./media/library.cjs');
 const {mediaRoute}=require('./media/server.cjs');
 const sponsor=require('./sponsor.cjs');
+const { latestRelease, compareVersions, currentVersion } = require('../scripts/update.cjs');
 const { initial, command, restore, persisted } = require('./state.cjs');
-function createServer({ storage, hardware, mediaRoot } = {}) {
+function createServer({ storage, hardware, mediaRoot, actions } = {}) {
   const library=new MediaLibrary(mediaRoot);
   let state = initial(); const clients = new Set(), root = path.resolve(__dirname, '../public');
   if (storage && fs.existsSync(storage)) {
@@ -96,6 +97,27 @@ function createServer({ storage, hardware, mediaRoot } = {}) {
       }
     } finally { productionBusy = false; }
   }
+  let updateCache = null, updateAt = 0;
+  async function updateStatus(force = false) {
+    if (!force && updateCache && Date.now() - updateAt < 5 * 60 * 1000) return updateCache;
+    const version = currentVersion();
+    try {
+      const release = await latestRelease();
+      updateCache = {
+        version,
+        latest: release?.version || null,
+        tag: release?.tag || null,
+        url: release?.html || null,
+        notes: release?.body || '',
+        updateAvailable: Boolean(release && compareVersions(release.version, version) > 0),
+        checkedAt: new Date().toISOString(),
+      };
+    } catch (error) {
+      updateCache = { version, latest: null, updateAvailable: false, error: error.message, checkedAt: new Date().toISOString() };
+    }
+    updateAt = Date.now();
+    return updateCache;
+  }
   let ticker = null;
   const needsTick = () => {
     const session = state.mediaSession, entry = session && sponsor.currentEntry(session);
@@ -146,6 +168,19 @@ function createServer({ storage, hardware, mediaRoot } = {}) {
         await setProduction(input.enabled);
         return json(200, await productionStatus());
       } catch (error) { return json(400, { error: error.message }); }
+    }
+    if (url.pathname === '/api/app/update' && req.method === 'GET') return json(200, await updateStatus(url.searchParams.get('refresh') === '1'));
+    if (url.pathname === '/api/app/update' && req.method === 'POST') {
+      if (req.headers.origin && req.headers.origin !== `http://${req.headers.host}`) return json(403, { error: 'Origin rejected' });
+      if (!actions?.installUpdate) return json(501, { error: 'Start the Electron app to install updates' });
+      try { actions.installUpdate(); return json(200, { started: true }); }
+      catch (error) { return json(400, { error: error.message }); }
+    }
+    if (url.pathname === '/api/app/restart' && req.method === 'POST') {
+      if (req.headers.origin && req.headers.origin !== `http://${req.headers.host}`) return json(403, { error: 'Origin rejected' });
+      if (!actions?.restart) return json(501, { error: 'Start the Electron app to restart it' });
+      try { actions.restart(); return json(200, { started: true }); }
+      catch (error) { return json(400, { error: error.message }); }
     }
     if (url.pathname === '/api/templates') {
       const scan = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => e.isDirectory() ? scan(path.join(dir, e.name)) : e.name.endsWith('.html') ? ['/templates/' + path.relative(path.join(root, 'templates'), path.join(dir, e.name))] : []);

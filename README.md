@@ -94,8 +94,9 @@ the show to re-enable both.
 
 ## Updates
 
-The app menu has **Help → Check for updates…**, which reads the latest GitHub release.
-To publish one, bump `version` in `package.json`, commit, then run:
+The app menu has **Help → Check for updates…**, and **Settings → Application** has the
+same check plus **Download & install** and **Restart app**. To publish a release, bump
+`version` in `package.json`, commit, then run:
 
 ```sh
 npm run release          # source archive + sha256, published with gh
