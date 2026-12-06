@@ -16,6 +16,7 @@
 #include <poll.h>
 #include <fcntl.h>
 #include <Accelerate/Accelerate.h>
+#include <pthread/qos.h>
 
 static std::string text(CFStringRef s) {
   if (!s) return "";
@@ -105,6 +106,8 @@ public:
   ULONG Release() override { auto r=--refs;if(!r)delete this;return r; }
   HRESULT ScheduledPlaybackHasStopped() override { return S_OK; }
   HRESULT ScheduledFrameCompleted(IDeckLinkVideoFrame* frame,BMDOutputFrameCompletionResult result) override {
+    static std::once_flag qosFlag;
+    std::call_once(qosFlag,[](){pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE,0);});
     void* bytes=nullptr;
     if(frame->GetBytes(&bytes)!=S_OK)return E_FAIL;
     std::lock_guard<std::mutex> lock(mutex);
@@ -178,7 +181,7 @@ public:
   bool isRunning(){return running;}
   void finishInput(){running=false;}
   void receiveAudio(void* bytes,uint32_t count){
-    if(!audioEnabled||!running)return;uint32_t buffered=0;output->GetBufferedAudioSampleFrameCount(&buffered);if(buffered>4800)return;
+    if(!audioEnabled||!running)return;uint32_t buffered=0;output->GetBufferedAudioSampleFrameCount(&buffered);if(buffered>9600)return;
     BMDTimeValue now=0;double speed=1;if(output->GetScheduledStreamTime(48000,&now,&speed)!=S_OK)return;
     if(audioSequence<now||audioSequence>now+9600)audioSequence=now+2880;
     uint32_t written=0;if(output->ScheduleAudioSamples(bytes,count,audioSequence,48000,&written)==S_OK){audioSequence+=written;audioFrames+=written;}
@@ -232,6 +235,7 @@ int main(int argc,char** argv) {
     try{engine->start(device,mode,argc<5||std::string(argv[4])!="premultiplied",argc<6||std::string(argv[5])!="fill-only",argc>6&&std::string(argv[6])=="--audio");}catch(...){device->Release();engine->stop();engine->Release();throw;}device->Release();
     std::thread audioThread;
     if(argc>6&&std::string(argv[6])=="--audio"&&fcntl(3,F_GETFD)!=-1)audioThread=std::thread([engine](){
+      pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE,0);
       std::vector<uint8_t> pcm(4096);size_t received=0;
       while(engine->isRunning()){pollfd pfd{3,POLLIN,0};if(poll(&pfd,1,100)<=0)continue;if(pfd.revents&(POLLERR|POLLHUP|POLLNVAL))break;
         auto n=read(3,pcm.data()+received,pcm.size()-received);if(n<=0)break;received+=n;if(received==pcm.size()){engine->receiveAudio(pcm.data(),1024);received=0;}
