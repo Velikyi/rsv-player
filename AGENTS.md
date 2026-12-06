@@ -46,6 +46,8 @@ See `README.md` and `docs/state-actions.md`.
 | --- | --- |
 | App state (`project.json`) | `~/Library/Application Support/html-player/project.json` |
 | Media library (transcoded) | `.local/media/` (launch cwd is the repo) |
+| Templates and fonts | `public/templates/` |
+| Public/app assets | `public/assets/`, `assets/` |
 | Raw source media | `media/` |
 | Build output / caches | `node_modules/`, `native/bin/`, `artifacts/`, `tmp/` |
 

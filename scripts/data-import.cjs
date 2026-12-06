@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 // Import a data archive produced by scripts/data-export.cjs.
-// Existing state is renamed to a timestamped backup, never deleted.
+// Existing state and asset folders are renamed to timestamped backups, never deleted.
 const fs = require('node:fs');
 const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const {
-  FORMAT, FORMAT_VERSION, defaultStorage, defaultMediaDir, normalizeStorage,
+  FORMAT, FORMAT_VERSION, defaultStorage, defaultMediaDir, assetPacks, normalizeStorage,
 } = require('./data-export.cjs');
 
 function parse(argv) {
@@ -62,12 +62,20 @@ function move(from, to) {
   }
 }
 
-function importData({ file, storage, media, force = false, dryRun = false } = {}) {
+function importData({
+  file, storage, media, force = false, dryRun = false,
+  templates, publicAssets, appAssets, sourceMedia,
+} = {}) {
   if (!file) throw new Error('Choose an archive with --file');
   file = path.resolve(file);
   if (!fs.existsSync(file)) throw new Error(`Archive not found: ${file}`);
   storage = normalizeStorage(storage || defaultStorage());
+  const defaults = assetPacks();
   media = path.resolve(media || defaultMediaDir());
+  templates = path.resolve(templates || defaults.templates);
+  publicAssets = path.resolve(publicAssets || defaults.publicAssets);
+  appAssets = path.resolve(appAssets || defaults.appAssets);
+  sourceMedia = path.resolve(sourceMedia || defaults.sourceMedia);
 
   const listing = spawnSync('tar', ['-tf', file], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   if (listing.status !== 0) throw new Error(`Cannot read archive: ${listing.stderr || 'tar failed'}`);
@@ -96,10 +104,18 @@ function importData({ file, storage, media, force = false, dryRun = false } = {}
       if (fs.existsSync(libraryFile)) JSON.parse(fs.readFileSync(libraryFile, 'utf8'));
     }
 
+    const packPlan = [
+      ['templates', path.join(staging, 'templates'), templates],
+      ['publicAssets', path.join(staging, 'public-assets'), publicAssets],
+      ['appAssets', path.join(staging, 'app-assets'), appAssets],
+      ['sourceMedia', path.join(staging, 'source-media'), sourceMedia],
+    ].filter(([, staged]) => fs.existsSync(staged));
+
     const plan = {
       file,
       storage,
       media: fs.existsSync(stagedMedia) ? media : null,
+      packs: Object.fromEntries(packPlan.map(([name, , target]) => [name, target])),
       schemaVersion: project.schemaVersion ?? manifest.schemaVersion ?? null,
       assets: manifest.media?.assets ?? null,
     };
@@ -115,7 +131,14 @@ function importData({ file, storage, media, force = false, dryRun = false } = {}
     fs.renameSync(temporary, storage);
     if (plan.media) move(stagedMedia, media);
 
-    return { ...plan, projectBackup, mediaBackup };
+    const backups = {};
+    for (const [name, staged, target] of packPlan) {
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      backups[name] = { target, previous: backup(target, stamp) };
+      move(staged, target);
+    }
+
+    return { ...plan, projectBackup, mediaBackup, backups };
   } finally {
     fs.rmSync(staging, { recursive: true, force: true });
   }
@@ -124,10 +147,11 @@ function importData({ file, storage, media, force = false, dryRun = false } = {}
 async function main() {
   const options = parse(process.argv.slice(2));
   if (options.help) {
-    console.log(`Usage: node scripts/data-import.cjs --file archive.tar [--storage dir|file] [--media dir] [--force] [--dry-run]
+    console.log(`Usage: node scripts/data-import.cjs --file archive.tar [--storage dir|file] [--media dir] [--templates dir] [--public-assets dir] [--app-assets dir] [--source-media dir] [--force] [--dry-run]
 
 Stops safely if the app is running on port 3100 (use --force only when sure).
-Existing project.json and media/ are renamed to *.bak-<timestamp> first.
+Existing project.json, media/, templates, public assets, app assets and source media
+are renamed to *.bak-<timestamp> first.
 `);
     return;
   }
@@ -138,16 +162,24 @@ Existing project.json and media/ are renamed to *.bak-<timestamp> first.
     file: options.file,
     storage: options.storage,
     media: options.media,
+    templates: options.templates,
+    publicAssets: options['public-assets'],
+    appAssets: options['app-assets'],
+    sourceMedia: options['source-media'],
     force: Boolean(options.force),
     dryRun: Boolean(options['dry-run']),
   });
   if (result.dryRun) {
     console.log(`Would import into:\n  state: ${result.storage}\n  media: ${result.media || '(none in archive)'}`);
+    for (const [name, target] of Object.entries(result.packs)) console.log(`  ${name}: ${target}`);
     return;
   }
   console.log(`Imported ${result.file}`);
   console.log(`  state: ${result.storage}${result.projectBackup ? ` (backup: ${result.projectBackup})` : ''}`);
   if (result.media) console.log(`  media: ${result.media}${result.mediaBackup ? ` (backup: ${result.mediaBackup})` : ''}`);
+  for (const [name, item] of Object.entries(result.backups)) {
+    console.log(`  ${name}: ${item.target}${item.previous ? ` (backup: ${item.previous})` : ''}`);
+  }
 }
 
 if (require.main === module) {

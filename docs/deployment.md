@@ -50,9 +50,16 @@ On the old Mac:
 
 ```sh
 npm run data:export -- --out ~/Desktop/rsv-data.tar
-# or, to skip original source files and shrink the archive:
+# smaller archive without the raw source files:
 npm run data:export -- --out ~/Desktop/rsv-data.tar --playback-only
+# code/templates only, no raw media/:
+npm run data:export -- --out ~/Desktop/rsv-data.tar --no-source
 ```
+
+The default archive includes **state, the media library, `public/templates`
+(including fonts and their images), `public/assets`, `assets`, and the raw `media/`
+source files**. On import, every one of those folders is restored; the previous copy
+of each is kept as `*.bak-<timestamp>`.
 
 On the new Mac, **quit the app first**, then:
 
@@ -152,6 +159,10 @@ Share that single file by cloud drive, USB or network. The archive contains:
 manifest.json     format/version, app version, schema, counts
 project.json      the saved rundown state
 media/            library.json and every transcoded asset
+templates/        public/templates, including fonts and images
+public-assets/    public/assets
+app-assets/       assets
+source-media/     raw media/ sources (unless --no-source)
 ```
 
 ## Troubleshooting

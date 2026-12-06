@@ -103,6 +103,8 @@ npm run release -- --dry-run
 ```
 
 Releases contain code and app resources only; project data is never included.
+Data export includes the saved shows, media library, templates/fonts, public assets,
+app assets and raw source media.
 
 ## Agent instructions
 
