@@ -18,7 +18,7 @@ function compareVersions(a, b) {
 
 async function checkForUpdates() {
   try {
-    const response = await fetch('https://api.github.com/repos/Velikyi/rsv-player/releases/latest', {
+    const response = await fetch('https://api.github.com/repos/rongsv/rsv-player/releases/latest', {
       headers: { 'User-Agent': 'rsv-player', Accept: 'application/vnd.github+json' },
     });
     if (response.status === 404) {

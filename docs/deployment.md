@@ -134,7 +134,7 @@ gh repo deploy-key add ~/.ssh/rsv_player_deploy.pub --title "Deployment Mac" --a
 
 # clone and keep using the key
 GIT_SSH_COMMAND="ssh -i ~/.ssh/rsv_player_deploy" \
-  git clone git@github.com:Velikyi/rsv-player.git "HTML Player"
+  git clone git@github.com:rongsv/rsv-player.git "HTML Player"
 git -C "HTML Player" config core.sshCommand "ssh -i ~/.ssh/rsv_player_deploy"
 ```
 

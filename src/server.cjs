@@ -1,4 +1,5 @@
 const http = require('node:http');
+const { execFile } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const {MediaLibrary}=require('./media/library.cjs');
@@ -69,6 +70,32 @@ function createServer({ storage, hardware, mediaRoot } = {}) {
     }, 50);
   }
   const timers = new Map();
+  let productionBusy = false;
+  const runCommand = (file, args, timeout = 180000) => new Promise((resolve, reject) => {
+    execFile(file, args, { timeout }, (error, stdout, stderr) => {
+      if (error) { error.message = (stderr || stdout || error.message).trim() || error.message; reject(error); }
+      else resolve({ stdout, stderr });
+    });
+  });
+  async function productionStatus() {
+    let spotlight = true, drive = false;
+    try { const { stdout, stderr } = await runCommand('/usr/bin/mdutil', ['-s', '/'], 5000); spotlight = /Indexing enabled/i.test(`${stdout}${stderr}`); } catch {}
+    try { const { stdout } = await runCommand('/usr/bin/pgrep', ['-f', '/Google Drive.app/Contents/MacOS/Google Drive'], 5000); drive = Boolean(stdout.trim()); } catch {}
+    return { spotlight, drive, busy: productionBusy };
+  }
+  async function setProduction(enabled) {
+    if (productionBusy) throw new Error('Production mode is already changing');
+    productionBusy = true;
+    try {
+      // macOS asks for an administrator password here; the server itself stays unprivileged.
+      await runCommand('/usr/bin/osascript', ['-e', `do shell script "mdutil -i ${enabled ? 'off' : 'on'} -a" with administrator privileges`], 300000);
+      if (enabled) {
+        try { await runCommand('/usr/bin/osascript', ['-e', 'tell application "Google Drive" to quit'], 10000); } catch {}
+      } else {
+        try { await runCommand('/usr/bin/open', ['-a', 'Google Drive'], 10000); } catch {}
+      }
+    } finally { productionBusy = false; }
+  }
   let ticker = null;
   const needsTick = () => {
     const session = state.mediaSession, entry = session && sponsor.currentEntry(session);
@@ -109,6 +136,17 @@ function createServer({ storage, hardware, mediaRoot } = {}) {
     if (url.pathname === '/api/state') return json(200, state);
     if(url.pathname==='/api/audio-devices')return json(200,hardware?await hardware.audioDevices():{devices:[],error:'Start the native host for local audio monitoring'});
     if (url.pathname === '/api/hardware') return json(200, hardware ? { ...await hardware.discover(), outputs: hardware.status } : { nativeHost: false, driverAvailable: false, devices: [], error: 'Start Desktop.command runs the native Desktop Video host. The browser-only server cannot output SDI.' });
+    if (url.pathname === '/api/production' && req.method === 'GET') return json(200, await productionStatus());
+    if (url.pathname === '/api/production' && req.method === 'POST') {
+      if (req.headers.origin && req.headers.origin !== `http://${req.headers.host}`) return json(403, { error: 'Origin rejected' });
+      try {
+        let body = ''; for await (const chunk of req) { body += chunk; if (body.length > 4096) throw new Error('Request too large'); }
+        const input = JSON.parse(body || '{}');
+        if (typeof input.enabled !== 'boolean') throw new Error('enabled must be true or false');
+        await setProduction(input.enabled);
+        return json(200, await productionStatus());
+      } catch (error) { return json(400, { error: error.message }); }
+    }
     if (url.pathname === '/api/templates') {
       const scan = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => e.isDirectory() ? scan(path.join(dir, e.name)) : e.name.endsWith('.html') ? ['/templates/' + path.relative(path.join(root, 'templates'), path.join(dir, e.name))] : []);
       return json(200, scan(path.join(root, 'templates')));

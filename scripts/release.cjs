@@ -51,7 +51,7 @@ function main() {
   const existing = spawnSync(gh, ['release', 'view', tag], { cwd: root, stdio: 'ignore' });
   if (existing.status === 0) throw new Error(`Release ${tag} already exists; bump the version first`);
   run(gh, ['release', 'create', tag, asset, checksum, '--title', tag, '--generate-notes']);
-  console.log(`Released https://github.com/Velikyi/rsv-player/releases/tag/${tag}`);
+  console.log(`Released https://github.com/rongsv/rsv-player/releases/tag/${tag}`);
 }
 
 try { main(); } catch (error) { console.error(error.message); process.exit(1); }

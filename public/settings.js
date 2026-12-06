@@ -1,4 +1,4 @@
-let state,hardware={devices:[],outputs:{}},audio={devices:[]};
+let state,hardware={devices:[],outputs:{}},audio={devices:[]},production={spotlight:true,drive:false,busy:false};
 const $=id=>document.getElementById(id),el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 function options(select,items,value){select.replaceChildren(...items.map(([id,name])=>new Option(name,id)));select.value=value;}
 function field(form,label,id,choices,value){const l=el('label',label),s=el('select');s.id=id;options(s,choices,value);l.append(s);form.append(l);return s;}
@@ -29,6 +29,9 @@ function render(onlyId){for(const c of state.channels.filter(c=>!onlyId||c.id===
 function paintStatus(){for(const n of document.querySelectorAll('[data-output-status]')){const id=Number(n.dataset.outputStatus),c=state.channels.find(c=>c.id===id),s=hardware.outputs?.[id];n.textContent=(c.driver==='browser'?'Preview only':s?.status||'Waiting for hardware')+(s?.error?' · '+s.error:'')+(s?.monitorError?' · Monitor: '+s.monitorError:'')+(s?.monitorStatus==='monitoring'?' · Local monitoring active':'');}}
 async function updateStatus(){hardware=await(await fetch('/api/hardware')).json();paintStatus();}
 async function refresh(){[hardware,audio]=await Promise.all([fetch('/api/hardware').then(r=>r.json()),fetch('/api/audio-devices').then(r=>r.json())]);$('hardwareStatus').textContent=hardware.nativeHost?`Desktop Video: ${hardware.devices?.length||0} connected device(s) · ${audio.devices?.length||0} local audio output(s)`:'Start the native host to select Desktop Video and monitoring devices.';if(state)render();}
+function paintProduction(){const button=$('productionToggle'),status=$('productionState');const active=!production.spotlight&&!production.drive;button.textContent=production.busy?'Changing…':active?'Turn production mode off':'Turn production mode on';button.disabled=production.busy;if(status)status.textContent=`Spotlight ${production.spotlight?'indexing':'paused'} · Google Drive ${production.drive?'running':'quit'}`;}
+async function refreshProduction(){try{production=await(await fetch('/api/production')).json();paintProduction();}catch{}}
+$('productionToggle').onclick=async()=>{const enabled=production.spotlight||production.drive;production={...production,busy:true};paintProduction();$('message').textContent=enabled?'Requesting administrator approval…':'';try{const response=await fetch('/api/production',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled})});const body=await response.json();if(!response.ok)throw Error(body.error);production=body;$('message').textContent=enabled?'Production mode enabled.':'Production mode off.';}catch(error){$('message').textContent=error.message;}finally{await refreshProduction();}};
 $('refreshHardware').onclick=()=>refresh().catch(e=>$('message').textContent=e.message);
-(async()=>{state=await(await fetch('/api/state')).json();await refresh();})().catch(e=>$('message').textContent=e.message);
-setInterval(()=>{if(state)updateStatus().catch(()=>{});},3000);
+(async()=>{state=await(await fetch('/api/state')).json();await Promise.all([refresh(),refreshProduction()]);})().catch(e=>$('message').textContent=e.message);
+setInterval(()=>{if(state)updateStatus().catch(()=>{});},3000);setInterval(refreshProduction,5000);

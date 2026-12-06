@@ -9,7 +9,7 @@ const { spawnSync, spawn } = require('node:child_process');
 const { isSafeEntry } = require('./data-import.cjs');
 
 const root = path.resolve(__dirname, '..');
-const DEFAULT_REPO = 'Velikyi/rsv-player';
+const DEFAULT_REPO = 'rongsv/rsv-player';
 
 function parse(argv) {
   const options = { _: [] };
