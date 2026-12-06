@@ -35,7 +35,7 @@ function portFree(port) {
 }
 
 const major = Number(process.versions.node.split('.')[0]);
-add(major >= 18 ? 'PASS' : 'WARN', 'node', `${process.versions.node}${major >= 18 ? '' : ' — 18+ expected'}`);
+add(major >= 20 ? 'PASS' : 'WARN', 'node', `${process.versions.node}${major >= 20 ? '' : ' — 20+ required to install Electron'}`);
 
 for (const tool of ['ffmpeg', 'ffprobe']) {
   const file = findTool(tool);
@@ -47,8 +47,14 @@ for (const tool of ['ffmpeg', 'ffprobe']) {
   add(version.ok ? 'PASS' : 'WARN', tool, version.ok ? `${file} (${version.line.split(' ')[0]})` : `${file} — did not respond`);
 }
 
-const electron = path.join(root, 'node_modules/.bin/electron');
-add(fs.existsSync(electron) ? 'PASS' : 'WARN', 'electron', fs.existsSync(electron) ? 'installed' : 'missing — run npm install');
+const electronBin = path.join(root, 'node_modules/.bin/electron');
+const electronPath = path.join(root, 'node_modules/electron/path.txt');
+let electronReady = false;
+if (fs.existsSync(electronPath)) {
+  const relative = fs.readFileSync(electronPath, 'utf8').trim();
+  electronReady = fs.existsSync(path.join(root, 'node_modules/electron/dist', relative));
+}
+add(electronReady ? 'PASS' : 'WARN', 'electron', electronReady ? 'installed' : 'binary missing — run npm ci with Node 20+');
 
 const helper = path.join(root, 'native/bin/html-player-decklink');
 if (!fs.existsSync(helper)) {

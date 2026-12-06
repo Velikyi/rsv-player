@@ -18,7 +18,7 @@ The pre-commit hook refuses data directories and files over 5 MiB.
 
 ## Prerequisites on the target Mac
 
-1. **Node.js 18+** (`brew install node`).
+1. **Node.js 20+** (`brew install node`; Electron 42's installer rejects Node 18).
 2. **ffmpeg / ffprobe** (`brew install ffmpeg`). The launchers add
    `/opt/homebrew/bin` and `/usr/local/bin` to `PATH`.
 3. **Blackmagic Desktop Video** drivers, if driving SDI hardware.

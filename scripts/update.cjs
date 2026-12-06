@@ -36,22 +36,35 @@ function portInUse(port) {
 }
 
 function npmBinary() {
-  // Prefer the npm that PATH resolves (it matches the active node). Only fall back
-  // to an absolute install when PATH has none, and then add its directory to PATH.
+  // Electron 42 needs Node 20+ for its install script. Prefer the Homebrew toolchain
+  // when it exists; otherwise use whatever npm PATH resolves.
+  const homebrewNode = '/opt/homebrew/bin/node';
+  const homebrewNpm = '/opt/homebrew/bin/npm';
+  if (fs.existsSync(homebrewNode) && fs.existsSync(homebrewNpm)) {
+    const version = spawnSync(homebrewNode, ['-v'], { encoding: 'utf8' }).stdout.trim();
+    if (Number(version.replace(/^v/, '').split('.')[0]) >= 20) return homebrewNpm;
+  }
   const probe = spawnSync('npm', ['--version'], { stdio: 'ignore', env: process.env });
   if (probe.status === 0) return 'npm';
-  for (const candidate of ['/usr/local/bin/npm', '/opt/homebrew/bin/npm']) {
-    if (fs.existsSync(candidate)) return candidate;
-  }
   return 'npm';
+}
+
+function npmEnv(npm) {
+  return path.isAbsolute(npm) ? { ...process.env, PATH: `${path.dirname(npm)}:${process.env.PATH}` } : process.env;
+}
+
+function ensureElectron() {
+  if (fs.existsSync(path.join(root, 'node_modules/electron/path.txt'))) return;
+  const npm = npmBinary(), env = npmEnv(npm);
+  const node = path.isAbsolute(npm) ? path.join(path.dirname(npm), 'node') : 'node';
+  console.log('\nInstalling the Electron binary…');
+  const result = spawnSync(node, ['node_modules/electron/install.js'], { cwd: root, stdio: 'inherit', env });
+  if (result.status !== 0) throw new Error('Electron binary installation failed');
 }
 
 function run(command, args, { allowFail = false } = {}) {
   console.log(`\n$ ${command} ${args.join(' ')}`);
-  const env = path.basename(command) === 'npm' && path.isAbsolute(command)
-    ? { ...process.env, PATH: `${path.dirname(command)}:${process.env.PATH}` }
-    : process.env;
-  const result = spawnSync(command, args, { cwd: root, stdio: 'inherit', env });
+  const result = spawnSync(command, args, { cwd: root, stdio: 'inherit', env: npmEnv(command) });
   if (result.status !== 0 && !allowFail) throw new Error(`${command} ${args.join(' ')} failed`);
   return result.status === 0;
 }
@@ -176,6 +189,7 @@ async function installRelease({ repo = DEFAULT_REPO, tag, file, force = false } 
   }
   const result = applyArchive(archive);
   run(npmBinary(), ['ci']);
+  ensureElectron();
   if (nativeNeedsBuild()) {
     if (!run(npmBinary(), ['run', 'build:native'], { allowFail: true })) {
       console.warn('\nNative helper was not rebuilt (DeckLink SDK headers missing?).');
@@ -194,7 +208,8 @@ async function waitForAppToStop(timeoutMs = 120000) {
 }
 
 function relaunch() {
-  const child = spawn(npmBinary(), ['start'], { cwd: root, detached: true, stdio: 'ignore', env: process.env });
+  const npm = npmBinary();
+  const child = spawn(npm, ['start'], { cwd: root, detached: true, stdio: 'ignore', env: npmEnv(npm) });
   child.unref();
 }
 
@@ -231,6 +246,7 @@ Default          git pull --ff-only, npm ci, rebuild native if needed, doctor
   if (await portInUse(3100)) throw new Error('RSV Player is running. Quit it from the menu bar, then run Update.command again.');
   run('git', ['pull', '--ff-only']);
   run(npmBinary(), ['ci']);
+  ensureElectron();
   if (nativeNeedsBuild()) {
     if (!run(npmBinary(), ['run', 'build:native'], { allowFail: true })) {
       console.warn('\nNative helper was not rebuilt (DeckLink SDK headers missing?).');

@@ -1,6 +1,6 @@
 {
   "name": "html-player",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "description": "Layered HTML graphics playout for live production",
   "main": "src/main.cjs",
@@ -22,5 +22,8 @@
   },
   "devDependencies": {
     "electron": "^42.0.0"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }
