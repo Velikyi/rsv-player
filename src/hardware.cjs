@@ -7,6 +7,8 @@ const helper = path.resolve(__dirname, '../native/bin/html-player-decklink');
 class Hardware {
   constructor() {
     this.outputs=new Map();this.status={};this.meterListeners=new Set();this.lastMeter=null;
+    this.discoveryCache=null;this.discoveryAt=0;this.discoveryPromise=null;
+    this.audioCache=null;this.audioAt=0;
     ipcMain.on('html-player-audio',(event,buffer)=>{
       if(!(buffer instanceof ArrayBuffer)||buffer.byteLength>65536)return;
       const item=[...this.outputs.values()].find(item=>item.window.webContents.id===event.sender.id);
@@ -32,15 +34,26 @@ class Hardware {
     const window=this.outputs.get(2)?.window||this.monitorHost?.window;
     if(window&&!window.isDestroyed())window.webContents.send('html-player-monitor-volume',volume);
   }
-  audioDevices(){return new Promise(resolve=>execFile(helper,['--audio-devices'],{timeout:5000},(error,stdout)=>{try{resolve(JSON.parse(stdout));}catch{resolve({devices:[],error:error?.message||'Cannot enumerate audio devices'});}}));}
-  discover() {
-    return new Promise(resolve => execFile(helper, ['--list'], { timeout: 10000 }, (error, stdout) => {
-      try { const result = JSON.parse(stdout); resolve({ ...result, nativeHost: true }); }
-      catch { resolve({ nativeHost: true, driverAvailable: false, devices: [], error: error?.message || 'Invalid device discovery response' }); }
+  audioDevices(){
+    if(this.audioCache&&Date.now()-this.audioAt<30000)return Promise.resolve(this.audioCache);
+    return new Promise(resolve=>execFile(helper,['--audio-devices'],{timeout:5000},(error,stdout)=>{
+      let result;try{result=JSON.parse(stdout);}catch{result={devices:[],error:error?.message||'Cannot enumerate audio devices'};}
+      this.audioCache=result;this.audioAt=Date.now();resolve(result);
     }));
   }
+  discover({maxAge=10000,force=false}={}) {
+    if(!force&&this.discoveryCache&&Date.now()-this.discoveryAt<maxAge)return Promise.resolve(this.discoveryCache);
+    if(this.discoveryPromise)return this.discoveryPromise;
+    this.discoveryPromise=new Promise(resolve => execFile(helper, ['--list'], { timeout: 10000 }, (error, stdout) => {
+      let result;
+      try { result = { ...JSON.parse(stdout), nativeHost: true }; }
+      catch { result = { nativeHost: true, driverAvailable: false, devices: [], error: error?.message || 'Invalid device discovery response' }; }
+      this.discoveryCache=result;this.discoveryAt=Date.now();this.discoveryPromise=null;resolve(result);
+    }));
+    return this.discoveryPromise;
+  }
   async configure(channels, base) {
-    const discovery = await this.discover();
+    const discovery = await this.discover({ force: true });
     const used = new Set();
     for (const channel of channels.filter(c => c.driver === 'blackmagic')) {
       const device = discovery.devices.find(d => d.id === channel.device);

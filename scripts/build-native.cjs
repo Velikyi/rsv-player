@@ -6,5 +6,5 @@ if (process.platform !== 'darwin' || !fs.existsSync(path.join(sdk, 'DeckLinkAPI.
   console.error('macOS DeckLink SDK headers required. Set DECKLINK_SDK_INCLUDE to the SDK Mac include directory.'); process.exit(1);
 }
 fs.mkdirSync('native/bin', { recursive: true });
-const result = spawnSync('xcrun', ['clang++', '-std=c++17', '-O2', '-pthread', '-I', sdk, 'native/decklink.cpp', path.join(sdk, 'DeckLinkAPIDispatch.cpp'), '-framework', 'CoreFoundation', '-framework', 'CoreAudio', '-o', 'native/bin/html-player-decklink'], { stdio: 'inherit' });
+const result = spawnSync('xcrun', ['clang++', '-std=c++17', '-O2', '-pthread', '-I', sdk, 'native/decklink.cpp', path.join(sdk, 'DeckLinkAPIDispatch.cpp'), '-framework', 'CoreFoundation', '-framework', 'CoreAudio', '-framework', 'Accelerate', '-o', 'native/bin/html-player-decklink'], { stdio: 'inherit' });
 process.exit(result.status ?? 1);
