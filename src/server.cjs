@@ -27,7 +27,20 @@ function createServer({ storage, hardware, mediaRoot } = {}) {
     }
   };
   // Output windows only need layers/media/timing; controllers still get the full state.
-  const slimState = () => ({ revision: state.revision, channels: state.channels, layers: state.layers, mediaSession: state.mediaSession, timing: state.timing });
+  const slimState = () => {
+    const project = state.projects.find(p => p.id === state.projectId);
+    const rundown = project?.rundowns.find(r => r.id === state.rundownId);
+    const cue = rundown?.cues.find(c => c.id === state.selectedId);
+    const template = cue && project.templates.find(t => t.id === cue.templateId);
+    return {
+      revision: state.revision, channels: state.channels, layers: state.layers,
+      mediaSession: state.mediaSession, timing: state.timing,
+      selectedCue: cue && cue.kind !== 'group' && !cue.floated ? {
+        id: cue.id, kind: cue.kind, template: template?.file || null,
+        data: { ...(template?.fields || {}), ...(cue.data || {}), ...(cue.kind === 'lyrics' ? { text: cue.slides?.[cue.slideIndex || 0]?.text || '' } : {}) },
+      } : null,
+    };
+  };
   const outputState = client => JSON.stringify(client.slim ? slimState() : state);
   let persistTimer = null, persistBusy = false, persistAgain = false, closing = false;
   function persistNow() {
@@ -56,6 +69,25 @@ function createServer({ storage, hardware, mediaRoot } = {}) {
     }, 50);
   }
   const timers = new Map();
+  let ticker = null;
+  const needsTick = () => {
+    const session = state.mediaSession, entry = session && sponsor.currentEntry(session);
+    return Boolean((entry?.durationMs && session.mode !== 'logo') || Object.values(state.layers).some(layer => layer.stopAt));
+  };
+  const tick = () => {
+    let changed = false;
+    const session = state.mediaSession, entry = session && sponsor.currentEntry(session);
+    if (entry?.durationMs && session.mode !== 'logo' && session.stepAt + entry.durationMs <= Date.now()) {
+      sponsor.advance(session); changed = true;
+    }
+    for (const [key, layer] of Object.entries(state.layers)) {
+      if (!layer.stopAt || layer.stopAt > Date.now() || state.layers[key]?.instance !== layer.instance) continue;
+      command(state, { action: 'stop', id: state.layers[key].id });
+      changed = true;
+    }
+    if (changed) { schedulePersist(); broadcast(); }
+    if (!needsTick()) { clearInterval(ticker); ticker = null; }
+  };
   function prepareMedia(trial){
     const pending=trial.mediaSession;if(!pending)return;if(!pending.pending){if(pending.manualTake){sponsor.take(pending,pending.manualTake,library.assets);delete pending.manualTake;}return;}
     const project=trial.projects.find(p=>p.id===pending.projectId),cue=project.rundowns.flatMap(r=>[...r.cues,...(r.sponsorCues||[])]).find(c=>c.id===pending.cueId);
@@ -68,21 +100,7 @@ function createServer({ storage, hardware, mediaRoot } = {}) {
     const s=trial.mediaSession;if(pending.manualTake)sponsor.take(s,pending.manualTake,library.assets);s.fadeMs=cue.longFade?(project.sponsor?.longFadeMs??6000):s.fadeMs;
     s.media=Object.fromEntries(Object.values(library.assets).filter(a=>a.status==='ready').map(a=>[a.id,{id:a.id,url:a.url,duration:a.duration,kind:a.kind,hasAudio:a.hasAudio,name:a.name}]));
   }
-  const reconcileTimers = () => {
-    for (const [key, timer] of timers) { clearTimeout(timer); timers.delete(key); }
-    const session=state.mediaSession,entry=session&&sponsor.currentEntry(session);
-    if(entry?.durationMs&&session.mode!=='logo'){
-      const token=session.id;
-      timers.set('media',setTimeout(()=>{if(state.mediaSession?.id!==token)return;sponsor.advance(session);broadcast();reconcileTimers();},Math.max(0,session.stepAt+entry.durationMs-Date.now())));
-    }
-    for (const [key, layer] of Object.entries(state.layers)) if (layer.stopAt) {
-      const instance = layer.instance;
-      timers.set(key, setTimeout(() => {
-        if (state.layers[key]?.instance === instance) { command(state, { action: 'stop', id: state.layers[key].id }); schedulePersist(); broadcast(); }
-        timers.delete(key);
-      }, Math.max(0, layer.stopAt - Date.now())));
-    }
-  };
+  const reconcileTimers = () => { if (!ticker && needsTick()) ticker = setInterval(tick, 20); };
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
     const json = (status, body) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); };
@@ -136,7 +154,7 @@ function createServer({ storage, hardware, mediaRoot } = {}) {
       res.writeHead(200, headers); res.end(content);
     });
   });
-  server.on('close', () => { closing = true; unsubscribeMeter?.(); clearTimeout(persistTimer); if (storage) persistNow(); for (const client of clients) client.end(); for (const timer of timers.values()) clearTimeout(timer); });
+  server.on('close', () => { closing = true; if (ticker) clearInterval(ticker); unsubscribeMeter?.(); clearTimeout(persistTimer); if (storage) persistNow(); for (const client of clients) client.end(); });
   Object.defineProperty(server,'playoutState',{get:()=>state});
   server.mediaLibrary=library;
   return server;

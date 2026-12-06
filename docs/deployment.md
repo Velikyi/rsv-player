@@ -92,11 +92,24 @@ URLs: `http://127.0.0.1:3100/`, `/rundown.html`, `/settings.html`, `/output.html
 
 ## Updating the app
 
-Double-click **Update.command** on the target Mac (quit the app first). It runs
-`git pull --ff-only`, `npm ci`, rebuilds the native helper only when `native/` changed,
-and finishes with `npm run doctor`. Project data is untouched.
+Two supported paths:
 
-Manual equivalent:
+1. **In-app releases** — **Help → Check for updates…** checks the latest GitHub
+   release. Choosing install quits the app, downloads the release archive, verifies
+   its SHA-256, syncs the code (never project data), runs `npm ci`, rebuilds the
+   native helper when needed, and relaunches.
+2. **Git** — **Update.command** / `npm run update` pulls the branch, refreshes
+   dependencies and rebuilds the helper.
+
+Publishing a release (from a clean checkout):
+
+```sh
+# bump "version" in package.json, commit and push first
+npm run release            # creates v<version>, archive and checksum
+npm run release -- --dry-run
+```
+
+Manual git update:
 
 ```sh
 git pull --ff-only

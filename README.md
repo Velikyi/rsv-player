@@ -92,6 +92,18 @@ off Spotlight indexing (with an admin prompt), and keeps `.local/` and `media/` 
 the index with `.metadata_never_index`. Double-click **Production Off.command** after
 the show to re-enable both.
 
+## Updates
+
+The app menu has **Help → Check for updates…**, which reads the latest GitHub release.
+To publish one, bump `version` in `package.json`, commit, then run:
+
+```sh
+npm run release          # source archive + sha256, published with gh
+npm run release -- --dry-run
+```
+
+Releases contain code and app resources only; project data is never included.
+
 ## Agent instructions
 
 `AGENTS.md` is the shared contract for Codex and OpenCode: claim the work lock

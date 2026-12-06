@@ -68,6 +68,8 @@ See `docs/deployment.md`.
 | `npm run doctor` | Environment: node, ffmpeg, helper, DeckLink, port, data schema |
 | `npm run build:native` | Compile the DeckLink helper |
 | `npm run data:export` / `data:import` | Project data transfer |
+| `npm run release` | Publish a GitHub source release |
+| `npm run update` | Git or release update |
 | `npm run agent:claim` / `agent:release` / `agent:status` | Work lock |
 
 ## Architecture map

@@ -1,9 +1,58 @@
-const { app, BrowserWindow, Menu, Tray, nativeImage, shell, powerSaveBlocker } = require('electron');
+const { app, BrowserWindow, Menu, Tray, nativeImage, shell, powerSaveBlocker, dialog } = require('electron');
 const path = require('node:path');
+const { spawn } = require('node:child_process');
 const { createServer } = require('./server.cjs');
 const { Hardware } = require('./hardware.cjs');
 const playerUserData=app.getPath('userData');app.setName('RSV Player');app.setPath('userData',playerUserData);
 const hardware = new Hardware();
+
+function compareVersions(a, b) {
+  const left = String(a).replace(/^v/, '').split(/[.+-]/).map(Number);
+  const right = String(b).replace(/^v/, '').split(/[.+-]/).map(Number);
+  for (let i = 0; i < Math.max(left.length, right.length); i++) {
+    const x = left[i] || 0, y = right[i] || 0;
+    if (x !== y) return x - y;
+  }
+  return 0;
+}
+
+async function checkForUpdates() {
+  try {
+    const response = await fetch('https://api.github.com/repos/Velikyi/rsv-player/releases/latest', {
+      headers: { 'User-Agent': 'rsv-player', Accept: 'application/vnd.github+json' },
+    });
+    if (response.status === 404) {
+      await dialog.showMessageBox({ type: 'info', message: 'No releases published yet' });
+      return;
+    }
+    if (!response.ok) throw new Error(`GitHub returned ${response.status}`);
+    const release = await response.json();
+    const latest = String(release.tag_name || '').replace(/^v/, '');
+    const current = app.getVersion();
+    if (compareVersions(latest, current) <= 0) {
+      await dialog.showMessageBox({ type: 'info', message: `You are up to date (${current})` });
+      return;
+    }
+    const { response: choice } = await dialog.showMessageBox({
+      type: 'info', buttons: ['Download & install', 'Later'], defaultId: 0, cancelId: 1,
+      message: `RSV Player ${latest} is available`,
+      detail: `Installed: ${current}\n\n${String(release.body || '').slice(0, 800)}`,
+    });
+    if (choice === 0) installUpdate();
+  } catch (error) {
+    dialog.showErrorBox('Update check failed', error.message);
+  }
+}
+
+function installUpdate() {
+  const script = path.join(app.getAppPath(), 'scripts/update.cjs');
+  spawn(process.execPath, [script, '--release', '--auto'], {
+    cwd: app.getAppPath(), detached: true, stdio: 'ignore',
+    env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+  }).unref();
+  quitting = true;
+  app.quit();
+}
 app.commandLine.appendSwitch('force-device-scale-factor', '1');
 app.commandLine.appendSwitch('autoplay-policy','no-user-gesture-required');
 let server, base, tray, quitting = false, hardwarePoll, controllerWindow, powerBlock;
@@ -46,7 +95,7 @@ app.whenReady().then(() => {
     controller();
     hardware.configure(server.playoutState.channels, base).catch(error => { hardware.status.startup = { status: 'error', error: error.message }; });
     hardwarePoll = setInterval(() => hardware.reconnect().catch(console.error), 5000);
-    Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: 'appMenu' }, { label: 'Output', submenu: [{ label: 'Graphics program', click: () => output(1) },{label:'VB / STK program',click:()=>output(2)}] }, { role: 'viewMenu' }]));
+    Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: 'appMenu' }, { label: 'Output', submenu: [{ label: 'Graphics program', click: () => output(1) },{label:'VB / STK program',click:()=>output(2)}] }, { label: 'Help', submenu: [{ label: 'Check for updates…', click: () => checkForUpdates() }] }, { role: 'viewMenu' }]));
     const icon=nativeImage.createFromPath(path.resolve(__dirname,'../assets/menu-barTemplate.png'));
     icon.setTemplateImage(true);
     tray=new Tray(icon);tray.setToolTip('RSV Player');

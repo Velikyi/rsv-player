@@ -51,6 +51,7 @@
 
 .output-device-status{font-size:10px;line-height:1.4;margin:-3px 0 7px;overflow-wrap:anywhere;color:#a6b3c9}
 .output-device-status[data-connection=connected]{color:#85d8a0}
+.output-device-status[data-connection=warning]{color:#e4c566}
 .output-device-status[data-connection=disconnected]{color:#ff8787}
 
 .output-preview .panelhead .output-device-status{flex:1;min-width:0;margin:0 8px;font-size:9px;line-height:1.25}.output-preview .panelhead h2{flex-shrink:0}

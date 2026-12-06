@@ -120,7 +120,8 @@ function paintOutputDevices(){
   else if(!device||!outputHardware.nativeHost)label='Disconnected';
   else {kind='connected';label='Connected';}
   const detail=kind==='connected'?(status?.status==='running'?'Output running':status?.status==='error'?'Output error':status?.status==='starting'?'Starting output':status?.status==='stopped'?'Output stopped':'Output idle'):'';
-  const parts=[label,channel.device?name:'',channel.mode,detail].filter(Boolean);
+  const issues=[];if(status?.late)issues.push(`late ${status.late}`);if(status?.dropped)issues.push(`dropped ${status.dropped}`);if(issues.length)kind='warning';
+   const parts=[label,channel.device?name:'',channel.mode,detail,...issues].filter(Boolean);
   node.dataset.connection=kind;node.textContent=parts.join(' · ');
   node.title=[...parts,status?.error,outputHardware?.error].filter(Boolean).join('\n');
  }

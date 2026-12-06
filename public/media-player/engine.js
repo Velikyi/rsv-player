@@ -4,7 +4,8 @@ class SponsorPlayer{
   this.stage=stage;this.silent=silent;this.root=document.createElement('div');this.root.className='sponsor-output';stage.prepend(this.root);
   this.bg=this.video(true);this.bg.className='sponsor-background';this.bg.muted=true;this.bg.loop=true;this.root.append(this.bg);
   this.slots=[0,1].map(()=>{const box=document.createElement('div');box.className='sponsor-plane';const image=new Image(),video=this.video(false);box.append(image,video);this.root.append(box);return{box,image,video};});
-  this.heading=new Image();this.heading.className='sponsor-heading';this.root.append(this.heading);this.index=0;this.music=new Audio();this.music.muted=true;this.music.preload='auto';this.musicStandby=new Audio();this.musicStandby.muted=true;this.musicStandby.preload='auto';this.musicNodes=[this.music,this.musicStandby];this.musicIndex=0;this.token=0;this.tracksStarted=0;
+  this.heading=new Image();this.heading.className='sponsor-heading';this.root.append(this.heading);
+  this.preload=this.video(false);this.preload.className='sponsor-preload';this.preload.style.display='none';this.root.append(this.preload);this.index=0;this.music=new Audio();this.music.muted=true;this.music.preload='auto';this.musicStandby=new Audio();this.musicStandby.muted=true;this.musicStandby.preload='auto';this.musicNodes=[this.music,this.musicStandby];this.musicIndex=0;this.token=0;this.tracksStarted=0;
   this.audioMode=window.nativeAudio?.mode||'muted';this.status=document.createElement('div');this.status.className='media-error';this.root.append(this.status);
  }
  video(background){const v=document.createElement('video');v.playsInline=true;v.preload='auto';v.muted=true;v.loop=background;return v;}
@@ -90,6 +91,15 @@ class SponsorPlayer{
   const videoAt=Date.now()+remaining;
   this.musicTimer=setTimeout(()=>this.musicStop(6000),Math.max(0,videoAt-Date.now()-4000));
  }
+  preloadNext(session){
+    if(!session||session.mode==='logo'||session.mode==='empty'||session.mode==='image')return;
+    const upcoming=session.looping?session.loop:session.entries;if(!upcoming)return;
+    const start=(session.looping?session.loopIndex:session.step)+1;
+    const next=upcoming.slice(start,start+4).find(entry=>entry.type==='video'&&this.url(entry.assetId));
+    if(!next)return;
+    const url=this.url(next.assetId);
+    if(this.preload.dataset.url!==url){this.preload.dataset.url=url;this.preload.src=url;this.preload.load();}
+  }
  async render(session,{join=false}={}){
   if(!session){if(this.session)this.clear(1500,6000);this.session=null;return;}
   const previous=this.session,changed=previous?.id!==session.id;this.session=session;
@@ -136,6 +146,7 @@ class SponsorPlayer{
   // Decode upcoming stills in advance; the browser cache keeps swaps cheap.
   const upcoming=session.looping?session.loop:session.entries;
   for(const next of upcoming.slice((session.looping?session.loopIndex:session.step)+1,(session.looping?session.loopIndex:session.step)+3)){if(next.type==='slide'&&this.url(next.assetId)){const image=new Image();image.src=this.url(next.assetId);image.decode().catch(()=>{});}}
+  this.preloadNext(session);
  }
  async show(entry,fade,token){
   const url=this.url(entry.assetId);if(!url){this.status.textContent='Media unavailable';return;}
@@ -177,6 +188,7 @@ class SponsorPlayer{
   for(const slot of this.slots){clearTimeout(slot.cleanup);this.gain(slot.video,0);slot.video.pause();slot.video.removeAttribute('src');slot.video.load();delete slot.video.dataset.url;slot.image.removeAttribute('src');slot.box.style.transition='none';slot.box.style.opacity=0;slot.box.style.background='transparent';slot.opaque=false;slot.visualURL=null;}
   this.bg.pause();this.bg.removeAttribute('src');this.bg.load();delete this.bg.dataset.url;
   this.heading.style.transition='none';this.heading.style.opacity=0;this.heading.removeAttribute('src');delete this.heading.dataset.url;
+  this.preload.pause();this.preload.removeAttribute('src');this.preload.load();delete this.preload.dataset.url;
   this.musicGeneration=(this.musicGeneration||0)+1;for(const node of this.musicNodes){node.onended=null;node.ontimeupdate=null;this.gain(node,0);node.pause();node.removeAttribute('src');node.load();}
   this.index=0;this.sceneType=null;this.renderKey=null;
  }
