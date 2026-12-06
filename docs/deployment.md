@@ -41,8 +41,8 @@ npm run doctor
 ```
 
 `npm run doctor` checks Node, ffmpeg/ffprobe, Electron, the helper, the DeckLink
-framework, port 3100 and the saved data schema. Fix every `FAIL`; `WARN` entries are
-usually just missing optional hardware.
+framework, the configured HTTP port and the saved data schema. Fix every `FAIL`; `WARN`
+entries are usually just missing optional hardware.
 
 ## Move the project data
 

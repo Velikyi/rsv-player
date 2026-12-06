@@ -9,6 +9,7 @@ const { spawnSync } = require('node:child_process');
 const {
   FORMAT, FORMAT_VERSION, defaultStorage, defaultMediaDir, assetPacks, normalizeStorage,
 } = require('./data-export.cjs');
+const { readSettings, defaultSettingsFile } = require('../src/settings.cjs');
 
 function parse(argv) {
   const options = { _: [] };
@@ -149,14 +150,15 @@ async function main() {
   if (options.help) {
     console.log(`Usage: node scripts/data-import.cjs --file archive.tar [--storage dir|file] [--media dir] [--templates dir] [--public-assets dir] [--app-assets dir] [--source-media dir] [--force] [--dry-run]
 
-Stops safely if the app is running on port 3100 (use --force only when sure).
+Stops safely if the app is running on the configured port (use --force only when sure).
 Existing project.json, media/, templates, public assets, app assets and source media
 are renamed to *.bak-<timestamp> first.
 `);
     return;
   }
-  if (!options.force && await portInUse(3100)) {
-    throw new Error('App appears to be running on port 3100. Quit it first, or pass --force.');
+  const port = readSettings(defaultSettingsFile()).port;
+  if (!options.force && await portInUse(port)) {
+    throw new Error(`App appears to be running on port ${port}. Quit it first, or pass --force.`);
   }
   const result = importData({
     file: options.file,

@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const net = require('node:net');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+const { readSettings, defaultSettingsFile } = require('../src/settings.cjs');
 
 const root = path.resolve(__dirname, '..');
 const results = [];
@@ -94,8 +95,9 @@ if (!fs.existsSync(storage)) {
 }
 
 (async () => {
-  const port = await portFree(3100);
-  add(port.free ? 'PASS' : 'WARN', 'port 3100', port.free ? 'free' : `in use (${port.code}) — app is probably already running`);
+  const configuredPort = readSettings(defaultSettingsFile()).port;
+  const port = await portFree(configuredPort);
+  add(port.free ? 'PASS' : 'WARN', `port ${configuredPort}`, port.free ? 'free' : `in use (${port.code}) — app is probably already running`);
 
   let failures = 0;
   for (const { level, area, message } of results) {

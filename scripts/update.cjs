@@ -7,6 +7,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { spawnSync, spawn } = require('node:child_process');
 const { isSafeEntry } = require('./data-import.cjs');
+const { readSettings, defaultSettingsFile } = require('../src/settings.cjs');
 
 const root = path.resolve(__dirname, '..');
 const DEFAULT_REPO = 'rongsv/rsv-player';
@@ -81,6 +82,10 @@ function compareVersions(a, b) {
 
 function currentVersion() {
   return JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
+}
+
+function configuredPort() {
+  return readSettings(defaultSettingsFile()).port;
 }
 
 function nativeNeedsBuild() {
@@ -201,9 +206,10 @@ async function installRelease({ repo = DEFAULT_REPO, tag, file, force = false } 
 }
 
 async function waitForAppToStop(timeoutMs = 120000) {
+  const port = configuredPort();
   const deadline = Date.now() + timeoutMs;
-  while (await portInUse(3100)) {
-    if (Date.now() > deadline) throw new Error('App is still running on port 3100');
+  while (await portInUse(port)) {
+    if (Date.now() > deadline) throw new Error(`App is still running on port ${port}`);
     await sleep(500);
   }
 }
@@ -244,7 +250,8 @@ Default          git pull --ff-only, npm ci, rebuild native if needed, doctor
     return;
   }
 
-  if (await portInUse(3100)) throw new Error('RSV Player is running. Quit it from the menu bar, then run Update.command again.');
+  const port = configuredPort();
+  if (await portInUse(port)) throw new Error(`RSV Player is running on port ${port}. Quit it from the menu bar, then run Update.command again.`);
   run('git', ['pull', '--ff-only']);
   run(npmBinary(), ['ci']);
   ensureElectron();

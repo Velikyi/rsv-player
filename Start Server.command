@@ -15,6 +15,7 @@ if [[ ! -x native/bin/html-player-decklink ]]; then
   npm run build:native || exit 1
 fi
 echo "Starting native HTML Player / Desktop Video host."
-echo "Controller: http://127.0.0.1:3100"
+PORT=$(node -e "const s=require('./src/settings.cjs');process.stdout.write(String(s.readSettings(s.defaultSettingsFile()).port))" 2>/dev/null || echo 3100)
+echo "Controller: http://127.0.0.1:${PORT}"
 echo "Closing the controller keeps the server running. Quit using the HTML menu-bar item."
 npm start

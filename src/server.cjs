@@ -6,10 +6,11 @@ const {MediaLibrary}=require('./media/library.cjs');
 const {mediaRoute}=require('./media/server.cjs');
 const sponsor=require('./sponsor.cjs');
 const { latestRelease, compareVersions, currentVersion } = require('../scripts/update.cjs');
+const { DEFAULT_PORT, defaultSettingsFile, readSettings, writeSettings, validPort } = require('./settings.cjs');
 const { initial, command, restore, persisted } = require('./state.cjs');
-function createServer({ storage, hardware, mediaRoot, actions } = {}) {
+function createServer({ storage, hardware, mediaRoot, actions, settingsFile } = {}) {
   const library=new MediaLibrary(mediaRoot);
-  let state = initial(); const clients = new Set(), root = path.resolve(__dirname, '../public');
+  let state = initial(); const clients = new Set(), root = path.resolve(__dirname, '../public'), appSettingsFile = settingsFile || defaultSettingsFile();
   if (storage && fs.existsSync(storage)) {
     const saved = JSON.parse(fs.readFileSync(storage, 'utf8'));
     // Keep the pre-migration file once, before the first save rewrites it as schema v3.
@@ -182,6 +183,22 @@ function createServer({ storage, hardware, mediaRoot, actions } = {}) {
       try { actions.restart(); return json(200, { started: true }); }
       catch (error) { return json(400, { error: error.message }); }
     }
+    if (url.pathname === '/api/app/settings' && req.method === 'GET') {
+      const saved = readSettings(appSettingsFile), currentPort = server.address()?.port || saved.port;
+      return json(200, { ...saved, defaultPort: DEFAULT_PORT, currentPort, restartRequired: saved.port !== currentPort });
+    }
+    if (url.pathname === '/api/app/settings' && req.method === 'POST') {
+      if (req.headers.origin && req.headers.origin !== `http://${req.headers.host}`) return json(403, { error: 'Origin rejected' });
+      try {
+        let body = ''; for await (const chunk of req) { body += chunk; if (body.length > 4096) throw new Error('Request too large'); }
+        const input = JSON.parse(body || '{}');
+        if (!validPort(input.port)) throw new Error('Port must be an integer from 1024 to 65535');
+        const next = { ...readSettings(appSettingsFile), port: Number(input.port) };
+        writeSettings(appSettingsFile, next);
+        const currentPort = server.address()?.port || next.port;
+        return json(200, { ...next, defaultPort: DEFAULT_PORT, currentPort, restartRequired: next.port !== currentPort });
+      } catch (error) { return json(400, { error: error.message }); }
+    }
     if (url.pathname === '/api/templates') {
       const scan = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => e.isDirectory() ? scan(path.join(dir, e.name)) : e.name.endsWith('.html') ? ['/templates/' + path.relative(path.join(root, 'templates'), path.join(dir, e.name))] : []);
       return json(200, scan(path.join(root, 'templates')));
@@ -232,5 +249,9 @@ function createServer({ storage, hardware, mediaRoot, actions } = {}) {
   server.mediaLibrary=library;
   return server;
 }
-if (require.main === module) createServer({ storage: path.resolve('.local/project.json') }).listen(3100, '127.0.0.1', () => console.log('HTML Player: http://127.0.0.1:3100'));
+if (require.main === module) {
+  const settingsFile = process.env.RSV_SETTINGS_FILE || defaultSettingsFile();
+  const port = readSettings(settingsFile).port;
+  createServer({ storage: path.resolve('.local/project.json'), settingsFile }).listen(port, '127.0.0.1', () => console.log(`HTML Player: http://127.0.0.1:${port}`));
+}
 module.exports = { createServer };

@@ -11,6 +11,9 @@ Double-click **Start Server.command**. It starts the native host and web server 
 - Server/output settings: http://127.0.0.1:3100/settings.html
 - Transparent 1920×1080 preview URL: http://127.0.0.1:3100/output.html
 
+The HTTP port is 3100 by default. Change it in **Settings → General** (requires a
+restart); the Companion URLs below then use that port.
+
 **Preview Only.command** or `npm run dev` runs a browser-only host without hardware output. Only run one host at a time.
 
 ## Workflow

@@ -3,7 +3,9 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { createServer } = require('./server.cjs');
 const { Hardware } = require('./hardware.cjs');
+const { readSettings } = require('./settings.cjs');
 const playerUserData=app.getPath('userData');app.setName('RSV Player');app.setPath('userData',playerUserData);
+const settingsFile=path.join(playerUserData,'settings.json');
 const hardware = new Hardware();
 
 function compareVersions(a, b) {
@@ -96,8 +98,10 @@ function output(channel = 1) {
 app.whenReady().then(() => {
   if(process.platform==='darwin'){app.setActivationPolicy('regular');app.dock.show();}
   powerBlock = powerSaveBlocker.start('prevent-app-suspension');
-  server = createServer({ storage: path.join(app.getPath('userData'), 'project.json'), hardware, actions: { installUpdate: beginInstall, restart: restartApp } });
-  server.listen(3100, '127.0.0.1', () => {
+  const port = readSettings(settingsFile).port;
+  server = createServer({ storage: path.join(app.getPath('userData'), 'project.json'), hardware, settingsFile, actions: { installUpdate: beginInstall, restart: restartApp } });
+  server.on('error', error => { dialog.showErrorBox('RSV Player', `Cannot use port ${port}: ${error.message}`); if (!quitting) app.quit(); });
+  server.listen(port, '127.0.0.1', () => {
     base = `http://127.0.0.1:${server.address().port}`;
     controller();
     hardware.configure(server.playoutState.channels, base).catch(error => { hardware.status.startup = { status: 'error', error: error.message }; });
