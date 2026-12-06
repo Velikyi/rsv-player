@@ -97,7 +97,7 @@ class Hardware {
     const window = new BrowserWindow({ show: false, useContentSize: true, width, height, transparent: true, backgroundColor: '#00000000', webPreferences: { preload:path.join(__dirname,'playout-preload.cjs'),additionalArguments:[channel.id===2?'--native-audio':'--mute-audio'],offscreen: true, backgroundThrottling: false, nodeIntegration: false, contextIsolation: true, sandbox: true } });
     child.stdio[3].on('error',error=>{console.error('Native audio pipe:',error.message);});
     let blocked = false, pending, outputText = '';
-    let painted=0,sent=0,superseded=0,conversionMs=0;
+    let painted=0,sent=0,superseded=0,conversionMs=0,restarting=false;
     const metrics=()=>({painted,sent,superseded,bitmapMs:sent?Number((conversionMs/sent).toFixed(2)):0});
     const write = image => {
       if (child.stdin.destroyed) return;
@@ -131,6 +131,12 @@ class Hardware {
       if(blocked){if(pending)superseded++;pending=image;}else write(image);
     });
     window.loadURL(outputURL(base,channel));
+    window.webContents.on('render-process-gone', () => {
+      if (restarting || this.outputs.get(channel.id)?.window !== window) return;
+      restarting = true;
+      this.status[channel.id] = { status: 'error', error: 'Output renderer crashed; restarting' };
+      this.stopOutput(channel.id).then(() => this.reconnect()).catch(error => { this.status[channel.id] = { status: 'error', error: error.message }; });
+    });
     this.outputs.set(channel.id, { child, window });
   }
   startMonitorHost(channel){

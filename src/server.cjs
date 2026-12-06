@@ -18,7 +18,43 @@ function createServer({ storage, hardware, mediaRoot } = {}) {
     state = restore(saved);
   }
   const unsubscribeMeter=hardware?.onMeter?.(meter=>{const packet=`event: audio-meter\ndata: ${JSON.stringify(meter)}\n\n`;for(const client of clients)client.write(packet);});
-  const broadcast = () => { for (const client of clients) client.write(`data: ${JSON.stringify(state)}\n\n`); };
+  const broadcast = () => {
+    const full = JSON.stringify(state);
+    const slim = [...clients].some(client => client.slim) ? JSON.stringify(slimState()) : null;
+    for (const client of clients) {
+      if ((client.writableLength || 0) > 4 * 1024 * 1024) { clients.delete(client); client.destroy(); continue; }
+      client.write(`data: ${client.slim ? slim : full}\n\n`);
+    }
+  };
+  // Output windows only need layers/media/timing; controllers still get the full state.
+  const slimState = () => ({ revision: state.revision, channels: state.channels, layers: state.layers, mediaSession: state.mediaSession, timing: state.timing });
+  const outputState = client => JSON.stringify(client.slim ? slimState() : state);
+  let persistTimer = null, persistBusy = false, persistAgain = false, closing = false;
+  function persistNow() {
+    if (!storage) return;
+    try {
+      fs.mkdirSync(path.dirname(storage), { recursive: true });
+      fs.writeFileSync(storage + '.close.tmp', JSON.stringify(persisted(state), null, 2));
+      fs.renameSync(storage + '.close.tmp', storage);
+    } catch (error) { console.error('Persist failed:', error.message); }
+  }
+  function schedulePersist() {
+    if (!storage || closing || persistTimer) return;
+    // Coalesce bursts; the in-memory state is authoritative for every live request.
+    persistTimer = setTimeout(async () => {
+      persistTimer = null;
+      if (persistBusy) { persistAgain = true; return; }
+      persistBusy = true;
+      try {
+        const data = JSON.stringify(persisted(state), null, 2);
+        await fs.promises.mkdir(path.dirname(storage), { recursive: true });
+        await fs.promises.writeFile(storage + '.tmp', data);
+        if (closing) return;
+        await fs.promises.rename(storage + '.tmp', storage);
+      } catch (error) { console.error('Persist failed:', error.message); }
+      finally { persistBusy = false; if (persistAgain) { persistAgain = false; schedulePersist(); } }
+    }, 50);
+  }
   const timers = new Map();
   function prepareMedia(trial){
     const pending=trial.mediaSession;if(!pending)return;if(!pending.pending){if(pending.manualTake){sponsor.take(pending,pending.manualTake,library.assets);delete pending.manualTake;}return;}
@@ -42,7 +78,7 @@ function createServer({ storage, hardware, mediaRoot } = {}) {
     for (const [key, layer] of Object.entries(state.layers)) if (layer.stopAt) {
       const instance = layer.instance;
       timers.set(key, setTimeout(() => {
-        if (state.layers[key]?.instance === instance) { command(state, { action: 'stop', id: state.layers[key].id }); if (storage) fs.writeFileSync(storage, JSON.stringify(persisted(state), null, 2)); broadcast(); }
+        if (state.layers[key]?.instance === instance) { command(state, { action: 'stop', id: state.layers[key].id }); schedulePersist(); broadcast(); }
         timers.delete(key);
       }, Math.max(0, layer.stopAt - Date.now())));
     }
@@ -61,7 +97,7 @@ function createServer({ storage, hardware, mediaRoot } = {}) {
     }
     if (url.pathname === '/api/events') {
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
-      clients.add(res); res.write(`data: ${JSON.stringify(state)}\n\n`);if(hardware?.lastMeter)res.write(`event: audio-meter\ndata: ${JSON.stringify(hardware.lastMeter)}\n\n`);
+      clients.add(res); res.slim = url.searchParams.get('slim') === '1'; res.write(`data: ${outputState(res)}\n\n`);if(hardware?.lastMeter)res.write(`event: audio-meter\ndata: ${JSON.stringify(hardware.lastMeter)}\n\n`);
       req.on('close', () => clients.delete(res)); return;
     }
     const controls = { next: 'select-next', previous: 'select-previous', trigger: 'trigger-selected', take: 'take-selected', stop: 'stop-selected', clear: 'clear' };
@@ -81,7 +117,7 @@ function createServer({ storage, hardware, mediaRoot } = {}) {
         const next=structuredClone(state);command(next,input);prepareMedia(next);state=next;
         if(input.action==='monitor-volume')hardware?.setMonitorVolume(input.volume);
         reconcileTimers();
-        if (storage) { fs.mkdirSync(path.dirname(storage), { recursive: true }); fs.writeFileSync(storage + '.tmp', JSON.stringify(persisted(state), null, 2)); fs.renameSync(storage + '.tmp', storage); }
+        schedulePersist();
         broadcast(); return json(200, state);
       } catch (error) { return json(400, { error: error.message }); }
     }
@@ -94,12 +130,13 @@ function createServer({ storage, hardware, mediaRoot } = {}) {
       const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png':'image/png', '.jpg':'image/jpeg', '.jpeg':'image/jpeg', '.webp':'image/webp', '.ttf': 'font/ttf', '.otf': 'font/otf', '.woff': 'font/woff', '.woff2': 'font/woff2' };
       const extension = path.extname(file);
       const headers = { 'Content-Type': mime[extension] || 'application/octet-stream', 'X-Content-Type-Options': 'nosniff' };
+      if (['.html', '.js', '.css'].includes(extension)) headers['Cache-Control'] = 'no-cache';
       // Sandboxed template frames have an opaque origin; fonts need explicit CORS.
       if (['.ttf', '.otf', '.woff', '.woff2'].includes(extension)) headers['Access-Control-Allow-Origin'] = '*';
       res.writeHead(200, headers); res.end(content);
     });
   });
-  server.on('close', () => { unsubscribeMeter?.(); for (const client of clients) client.end(); for (const timer of timers.values()) clearTimeout(timer); });
+  server.on('close', () => { closing = true; unsubscribeMeter?.(); clearTimeout(persistTimer); if (storage) persistNow(); for (const client of clients) client.end(); for (const timer of timers.values()) clearTimeout(timer); });
   Object.defineProperty(server,'playoutState',{get:()=>state});
   server.mediaLibrary=library;
   return server;

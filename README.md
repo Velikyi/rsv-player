@@ -85,6 +85,13 @@ Prerequisites, private-repo access, updates and troubleshooting: see
 [docs/deployment.md](docs/deployment.md). After the first setup, **Update.command**
 pulls code, refreshes dependencies and rebuilds the native helper when needed.
 
+## Production mode
+
+Double-click **Production On.command** before a show. It quits Google Drive and turns
+off Spotlight indexing (with an admin prompt), and keeps `.local/` and `media/` out of
+the index with `.metadata_never_index`. Double-click **Production Off.command** after
+the show to re-enable both.
+
 ## Agent instructions
 
 `AGENTS.md` is the shared contract for Codex and OpenCode: claim the work lock

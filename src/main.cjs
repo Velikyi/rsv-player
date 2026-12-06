@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, Tray, nativeImage, shell } = require('electron');
+const { app, BrowserWindow, Menu, Tray, nativeImage, shell, powerSaveBlocker } = require('electron');
 const path = require('node:path');
 const { createServer } = require('./server.cjs');
 const { Hardware } = require('./hardware.cjs');
@@ -6,7 +6,7 @@ const playerUserData=app.getPath('userData');app.setName('RSV Player');app.setPa
 const hardware = new Hardware();
 app.commandLine.appendSwitch('force-device-scale-factor', '1');
 app.commandLine.appendSwitch('autoplay-policy','no-user-gesture-required');
-let server, base, tray, quitting = false, hardwarePoll, controllerWindow;
+let server, base, tray, quitting = false, hardwarePoll, controllerWindow, powerBlock;
 if (!app.requestSingleInstanceLock()) app.quit();
 function controller() {
   if(controllerWindow&&!controllerWindow.isDestroyed()){
@@ -19,6 +19,7 @@ function controller() {
   window.on('close',event=>{if(!quitting){event.preventDefault();window.hide();}});
   window.on('closed',()=>{if(controllerWindow===window)controllerWindow=null;});
   window.webContents.setWindowOpenHandler(()=>({action:'deny'}));
+  window.webContents.on('render-process-gone',()=>{if(!quitting)window.reload();});
 }
 
 const programWindows=new Map();
@@ -31,12 +32,14 @@ function output(channel = 1) {
   window.once('ready-to-show',()=>reveal(window));
   window.on('closed',()=>{if(programWindows.get(channel)===window)programWindows.delete(channel);});
   window.webContents.setWindowOpenHandler(()=>({action:'deny'}));
+  window.webContents.on('render-process-gone',()=>{if(!quitting)window.reload();});
   window.loadURL(`${base}/output.html?channel=${channel}&view=${channel===2?'media':'graphics'}`);
   return window;
 }
 
 app.whenReady().then(() => {
   if(process.platform==='darwin'){app.setActivationPolicy('regular');app.dock.show();}
+  powerBlock = powerSaveBlocker.start('prevent-app-suspension');
   server = createServer({ storage: path.join(app.getPath('userData'), 'project.json'), hardware });
   server.listen(3100, '127.0.0.1', () => {
     base = `http://127.0.0.1:${server.address().port}`;
@@ -61,4 +64,4 @@ app.whenReady().then(() => {
 app.on('window-all-closed', () => {});
 app.on('activate',()=>{if(base)controller();});
 app.on('second-instance',()=>{if(base)controller();});
-app.on('before-quit', () => { quitting = true; clearInterval(hardwarePoll); hardware.stop(); server?.close(); });
+app.on('before-quit', () => { quitting = true; if (powerBlock !== undefined) powerSaveBlocker.stop(powerBlock); clearInterval(hardwarePoll); hardware.stop(); server?.close(); });

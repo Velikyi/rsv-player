@@ -3,7 +3,9 @@
 #include "DeckLinkAPI.h"
 #include <atomic>
 #include <algorithm>
+#include <chrono>
 #include <cstring>
+#include <unordered_map>
 #include <iostream>
 #include <mutex>
 #include <stdexcept>
@@ -85,6 +87,8 @@ class Engine final : public IDeckLinkVideoOutputCallback {
   BMDTimeScale scale=0;
   std::atomic<bool> running{false};
   uint64_t completed=0, late=0, dropped=0;
+  std::unordered_map<IDeckLinkVideoFrame*,uint64_t> filledVersion;
+  uint64_t lastLogMs=0;
   bool straight=true,audioEnabled=false;
   BMDTimeValue audioSequence=0;
   std::atomic<uint64_t> audioFrames{0};
@@ -101,20 +105,30 @@ public:
   ULONG Release() override { auto r=--refs;if(!r)delete this;return r; }
   HRESULT ScheduledPlaybackHasStopped() override { return S_OK; }
   HRESULT ScheduledFrameCompleted(IDeckLinkVideoFrame* frame,BMDOutputFrameCompletionResult result) override {
+    void* bytes=nullptr;
+    if(frame->GetBytes(&bytes)!=S_OK)return E_FAIL;
     std::lock_guard<std::mutex> lock(mutex);
     if(!running)return S_OK;
     completed++;if(result==bmdOutputFrameDisplayedLate)late++;if(result==bmdOutputFrameDropped)dropped++;
-    if(completed%uint64_t(std::max(1.0,double(scale)/duration))==0)
-      std::cout<<"{\"status\":\"running\",\"completed\":"<<completed<<",\"late\":"<<late<<",\"dropped\":"<<dropped<<",\"received\":"<<received<<",\"repeated\":"<<repeated<<",\"audioFrames\":"<<audioFrames.load()<<",\"audioEnabled\":"<<(audioEnabled?"true":"false")<<"}"<<std::endl;
-    void* bytes=nullptr;
-    if(frame->GetBytes(&bytes)!=S_OK)return E_FAIL;
-    // The scheduler only copies a ready frame; conversion never blocks its deadline.
-    std::memcpy(bytes,latest.data(),latest.size());
+    // Refill a pooled frame only when a newer picture exists: a static cue repeats
+    // without copying 8 MB per output frame.
+    auto filled=filledVersion.find(frame);
+    if(filled==filledVersion.end()||filled->second!=received){
+      std::memcpy(bytes,latest.data(),latest.size());filledVersion[frame]=received;
+    }
     if(displayedVersion==received)repeated++;else displayedVersion=received;
-
     HRESULT hr=output->ScheduleVideoFrame(frame,sequence++*duration,duration,scale);
     if(hr!=S_OK){running=false;std::cout<<"{\"status\":\"error\",\"error\":\"Frame scheduling failed\"}"<<std::endl;}
     return hr;
+  }
+  void logMetrics(){
+    if(!running)return;
+    const auto now=std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+    if(now-lastLogMs<1000)return;
+    lastLogMs=now;
+    uint64_t c,l,d,r,rep;bool ae;
+    {std::lock_guard<std::mutex> lock(mutex);c=completed;l=late;d=dropped;r=received;rep=repeated;ae=audioEnabled;}
+    std::cout<<"{\"status\":\"running\",\"completed\":"<<c<<",\"late\":"<<l<<",\"dropped\":"<<d<<",\"received\":"<<r<<",\"repeated\":"<<rep<<",\"audioFrames\":"<<audioFrames.load()<<",\"audioEnabled\":"<<(ae?"true":"false")<<"}"<<std::endl;
   }
   void start(IDeckLink* device, BMDDisplayMode mode, bool unpremultiply, bool keyFill, bool withAudio) {
     straight=keyFill&&unpremultiply;
@@ -184,10 +198,12 @@ public:
       std::memcpy(prepared.data(),converted,prepared.size());
       std::lock_guard<std::mutex> lock(mutex);latest.swap(prepared);received++;
     }else{std::lock_guard<std::mutex> lock(mutex);latest.swap(frame);received++;}
+    logMetrics();
   }
   void stop() {
     running=false;
     if(output){output->StopScheduledPlayback(0,nullptr,scale);output->SetScheduledFrameCompletionCallback(nullptr);}
+    {std::lock_guard<std::mutex> lock(mutex);filledVersion.clear();}
     if(keyer){keyer->Disable();keyer->Release();keyer=nullptr;}
     if(convertedFrame){convertedFrame->Release();convertedFrame=nullptr;}
     if(sourceFrame){sourceFrame->Release();sourceFrame=nullptr;}
