@@ -1,6 +1,6 @@
 {
   "name": "html-player",
-  "version": "0.1.11",
+  "version": "0.1.12",
   "private": true,
   "description": "Layered HTML graphics playout for live production",
   "main": "src/main.cjs",

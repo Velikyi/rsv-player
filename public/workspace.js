@@ -97,8 +97,8 @@ function fitProgramPreviews(){
 }
 const previewLayoutObserver=new ResizeObserver(fitProgramPreviews);
 previewLayoutObserver.observe(document.getElementById('programPreviews'));
-for(const panel of document.querySelectorAll('.program-previews .output-preview'))previewLayoutObserver.observe(panel);
-new MutationObserver(fitProgramPreviews).observe(selectedPanel,{attributes:true,attributeFilter:['hidden']});
+for(const panel of document.querySelectorAll('.program-previews .output-preview'))if(panel!==selectedPanel)previewLayoutObserver.observe(panel);
+addEventListener('load',fitProgramPreviews);if(document.fonts?.ready)document.fonts.ready.then(fitProgramPreviews).catch(()=>{});requestAnimationFrame(fitProgramPreviews);
 
 for(const button of document.querySelectorAll('.workspace-mode button'))button.onclick=()=>document.getElementById(button.closest('.workspace-mode').dataset.pane+'Controller').contentWindow.postMessage({type:'html-player-set-mode',mode:button.dataset.mode},location.origin);
 
