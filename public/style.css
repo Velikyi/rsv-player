@@ -157,3 +157,6 @@ body[data-mode=run] .cue-delete,body[data-mode=run] .cue-grip{visibility:hidden;
 .cue-group-heading .group-count{font-size:11px}
 
 body[data-mode=edit] .group-note:empty::before{content:attr(data-placeholder);color:#8491a9;opacity:.7;pointer-events:none}.group-note[contenteditable=true]{min-height:1.4em}
+
+.app-lockup{display:flex;align-items:center}.app-lockup img{display:block;height:34px;width:auto;max-width:none}
+header .app-lockup+small{margin-top:2px}

@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="620" height="160" viewBox="0 0 620 160" fill="none">
+  <defs>
+    <linearGradient id="edge" x1="8" y1="14" x2="144" y2="120" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#9CB0FF"/>
+      <stop offset="1" stop-color="#65CBA1"/>
+    </linearGradient>
+    <linearGradient id="play" x1="64" y1="46" x2="96" y2="84" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#B3C2FF"/>
+      <stop offset="1" stop-color="#65CBA1"/>
+    </linearGradient>
+    <linearGradient id="rule" x1="176" y1="118" x2="252" y2="118" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8FA5FF"/>
+      <stop offset="1" stop-color="#65CBA1"/>
+    </linearGradient>
+  </defs>
+
+  <g transform="rotate(-7 80 80)">
+    <rect x="28" y="26" width="112" height="92" rx="14" fill="#141B29" stroke="#2C3852" stroke-width="2"/>
+  </g>
+  <g transform="rotate(-3.5 80 80)">
+    <rect x="18" y="20" width="124" height="98" rx="15" fill="#182233" stroke="#37476A" stroke-width="2"/>
+  </g>
+
+  <rect x="8" y="14" width="136" height="106" rx="18" fill="#0B101B" stroke="url(#edge)" stroke-width="5"/>
+  <rect x="22" y="28" width="108" height="70" rx="9" fill="#0E1626"/>
+  <path d="M31 38H119" stroke="#243149" stroke-width="2" stroke-linecap="round" opacity=".8"/>
+  <path d="M31 45H96" stroke="#1C2740" stroke-width="2" stroke-linecap="round" opacity=".8"/>
+  <path d="M64 47L64 81L94 64Z" fill="url(#play)"/>
+  <rect x="62" y="124" width="28" height="7" rx="3.5" fill="#465A7B"/>
+  <rect x="50" y="133" width="52" height="5" rx="2.5" fill="#465A7B"/>
+  <circle cx="147" cy="17" r="6" fill="#65CBA1"/>
+
+  <text x="176" y="100" font-family="'Helvetica Neue',Helvetica,Arial,sans-serif" font-size="66" font-weight="800" letter-spacing="2" fill="#F4F6FF" textLength="132" lengthAdjust="spacingAndGlyphs">RSV</text>
+  <text x="322" y="100" font-family="'Helvetica Neue',Helvetica,Arial,sans-serif" font-size="66" font-weight="800" letter-spacing="2" fill="#8FA5FF" textLength="282" lengthAdjust="spacingAndGlyphs">PLAYER</text>
+  <rect x="176" y="116" width="76" height="5" rx="2.5" fill="url(#rule)"/>
+</svg>
