@@ -120,13 +120,29 @@ function createServer({ storage, hardware, mediaRoot, actions, settingsFile } = 
     return updateCache;
   }
   let ticker = null;
+  const finishVideo = session => {
+    if (state.timing.autoFollow) {
+      const index = state.rundown.findIndex(c => c.id === session.cueId);
+      const next = state.rundown.slice(index + 1).find(c => c.kind !== 'group' && !c.floated);
+      state.mediaSession = { ...session, mode: 'empty', kind: 'empty', entries: [], loop: [], stepAt: Date.now(), cued: false, playing: false, fading: false, fadeStartedAt: null, fadeMs: 0, audioFadeMs: 0 };
+      if (next) command(state, { action: 'select', id: next.id });
+    } else {
+      state.mediaSession = { ...session, playing: false, cued: true, fading: false, fadeStartedAt: null, startedAt: null, stepAt: Date.now() };
+    }
+  };
   const needsTick = () => {
-    const session = state.mediaSession, entry = session && sponsor.currentEntry(session);
-    return Boolean((entry?.durationMs && session.mode !== 'logo') || Object.values(state.layers).some(layer => layer.stopAt));
+    const session = state.mediaSession, entry = session && sponsor.currentEntry(session), video = session?.mode === 'video' ? session : null;
+    return Boolean((video && (video.playing || video.fading)) || (entry?.durationMs && session.mode !== 'logo') || Object.values(state.layers).some(layer => layer.stopAt));
   };
   const tick = () => {
     let changed = false;
-    const session = state.mediaSession, entry = session && sponsor.currentEntry(session);
+    const session = state.mediaSession, entry = session && sponsor.currentEntry(session), video = session?.mode === 'video' ? session : null;
+    if (video && video.playing && !video.fading && video.startedAt && video.durationMs && Date.now() >= video.startedAt + video.durationMs - 2000) {
+      video.fading = true; video.fadeStartedAt = Date.now(); changed = true;
+    }
+    if (video && video.fading && video.fadeStartedAt && Date.now() >= video.fadeStartedAt + 2000) {
+      finishVideo(video); changed = true;
+    }
     if (entry?.durationMs && session.mode !== 'logo' && session.stepAt + entry.durationMs <= Date.now()) {
       sponsor.advance(session); changed = true;
     }

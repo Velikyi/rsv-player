@@ -15,7 +15,7 @@ showName.onblur=async()=>{if(!showNameEdit)return;const edit=showNameEdit,name=s
 function vbTime(ms){const total=Math.ceil(Math.max(0,ms)/1000);return `${Math.floor(total/60)}:${String(total%60).padStart(2,'0')}`;}
 function paintVb(){
  const timer=document.getElementById('vbPanelTimer'),timeline=document.getElementById('vbTimeline'),fill=document.getElementById('vbTimelineFill'),elapsedNode=document.getElementById('vbElapsed'),durationNode=document.getElementById('vbDuration'),s=lastState?.mediaSession;
- if(s?.mode==='video'&&s.durationMs){const duration=s.durationMs,elapsed=s.playing?Math.min(duration,Math.max(0,Date.now()-(s.startedAt||Date.now()))):0,remaining=Math.max(0,duration-elapsed);timer.hidden=false;timeline.hidden=false;timer.textContent=(s.playing?'':'CUE ')+vbTime(remaining);fill.style.width=(duration?elapsed/duration*100:0).toFixed(2)+'%';elapsedNode.textContent=vbTime(elapsed);durationNode.textContent=vbTime(duration);}else{timer.hidden=true;timeline.hidden=true;fill.style.width='0%';}
+ if(s?.mode==='video'&&s.durationMs){const duration=s.durationMs,elapsed=s.playing?Math.min(duration,Math.max(0,Date.now()-(s.startedAt||Date.now()))):0,remaining=Math.max(0,duration-elapsed);timer.hidden=false;timeline.hidden=false;timer.textContent=s.fading?'FADE '+vbTime(Math.max(0,2000-(Date.now()-(s.fadeStartedAt||Date.now())))):(s.playing?'':'CUE ')+vbTime(remaining);fill.style.width=(duration?elapsed/duration*100:0).toFixed(2)+'%';elapsedNode.textContent=vbTime(elapsed);durationNode.textContent=vbTime(duration);}else{timer.hidden=true;timeline.hidden=true;timer.textContent='';fill.style.width='0%';}
 }
 const workspaceEvents=new PlayerEvents();
 workspaceEvents.onmessage=e=>{
@@ -100,10 +100,8 @@ function fitProgramPreviews(){
  const message=document.getElementById('workspaceMessage');overhead+=message.getBoundingClientRect().height;
  column.style.setProperty('--preview-height',Math.max(40,Math.floor((column.clientHeight-overhead-2)/panels.length))+'px');
 }
-const previewLayoutObserver=new ResizeObserver(fitProgramPreviews);
-previewLayoutObserver.observe(document.getElementById('programPreviews'));
-for(const panel of document.querySelectorAll('.program-previews .output-preview'))if(panel!==selectedPanel)previewLayoutObserver.observe(panel);
-addEventListener('load',fitProgramPreviews);if(document.fonts?.ready)document.fonts.ready.then(fitProgramPreviews).catch(()=>{});requestAnimationFrame(fitProgramPreviews);
+addEventListener('resize',fitProgramPreviews);addEventListener('load',fitProgramPreviews);if(document.fonts?.ready)document.fonts.ready.then(fitProgramPreviews).catch(()=>{});requestAnimationFrame(fitProgramPreviews);
+const previewLayoutObserver=new ResizeObserver(()=>fitProgramPreviews());previewLayoutObserver.observe(document.getElementById('programPreviews'));for(const panel of document.querySelectorAll('.program-previews .output-preview'))if(panel!==selectedPanel)previewLayoutObserver.observe(panel);
 
 for(const button of document.querySelectorAll('.workspace-mode button'))button.onclick=()=>document.getElementById(button.closest('.workspace-mode').dataset.pane+'Controller').contentWindow.postMessage({type:'html-player-set-mode',mode:button.dataset.mode},location.origin);
 

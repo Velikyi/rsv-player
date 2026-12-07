@@ -102,9 +102,15 @@ class SponsorPlayer{
     if(this.preload.dataset.url!==url){this.preload.dataset.url=url;this.preload.src=url;this.preload.load();}
   }
  async renderVideo(session,{join=false}={}){
-    const key=`${session.id}:${session.playing?1:0}:${session.startedAt||0}`;
+    const key=`${session.id}:${session.playing?1:0}:${session.fading?1:0}:${session.startedAt||0}:${session.fadeStartedAt||0}`;
     if(this.videoKey===key)return;
     this.videoKey=key;this.session=session;
+    // A previous EMPTY cue leaves a delayed resetMedia() pending; cancel it so a
+    // freshly cued VB frame is not wiped out about a second later.
+    clearTimeout(this.clearTimer);this.clearTimer=null;
+    this.visualFade?.cancel();this.visualFade=null;
+    cancelAnimationFrame(this.videoFadeRaf);this.videoFadeRaf=null;
+    const token=++this.token;
     this.root.style.transition='none';this.root.style.opacity='1';
     this.bg.pause();this.bg.style.opacity=0;
     for(const slot of this.slots){slot.video.pause();slot.box.style.opacity=0;}
@@ -113,18 +119,28 @@ class SponsorPlayer{
     if(this.vb.dataset.url!==url){this.vb.dataset.url=url;this.vb.src=url;this.vb.load();}
     this.vb.style.display='block';this.vb.style.transition='none';this.vb.style.opacity='1';
     if(this.vb.readyState<2)await new Promise((resolve,reject)=>{this.vb.addEventListener('loadeddata',resolve,{once:true});this.vb.addEventListener('error',()=>reject(Error('Video load failed')),{once:true});}).catch(error=>{this.status.textContent=error.message;});
+    if(token!==this.token)return;
     if(!session.playing){this.vb.pause();this.vb.currentTime=0;this.gain(this.vb,0);this.status.textContent='';return;}
-    await this.audio();
+    await this.audio();if(token!==this.token)return;
     const duration=session.durationMs||Math.round((this.vb.duration||0)*1000);
     const elapsed=Math.max(0,Date.now()-(session.startedAt||Date.now()));
     if(elapsed>=duration){this.vb.pause();this.vb.style.opacity=0;this.gain(this.vb,0);return;}
     this.vb.currentTime=elapsed/1000;this.gain(this.vb,1);await this.play(this.vb);
-    clearTimeout(this.videoFadeTimer);clearTimeout(this.videoEndTimer);
-    const left=Math.max(0,duration-elapsed),fade=Math.min(2000,left);
-    this.videoFadeTimer=setTimeout(()=>{this.vb.style.transition=`opacity ${fade}ms linear`;this.vb.style.opacity=0;this.gain(this.vb,0,fade,true);},Math.max(0,left-fade));
-    this.videoEndTimer=setTimeout(()=>{this.vb.pause();this.vb.style.opacity=0;},left+20);
+    if(session.fading){
+     const fadeMs=2000,fadeLeft=Math.max(0,fadeMs-(Date.now()-(session.fadeStartedAt||Date.now())));
+     this.vb.style.transition='none';this.vb.style.opacity=String(fadeMs?Math.min(1,fadeLeft/fadeMs):0);
+     this.fadeVideo(fadeLeft);this.gain(this.vb,0,fadeLeft,true);
+    }
+  }
+  fadeVideo(ms){
+    cancelAnimationFrame(this.videoFadeRaf);this.videoFadeRaf=null;
+    const el=this.vb,start=performance.now(),from=Number(getComputedStyle(el).opacity)||0;
+    if(ms<=0){el.style.opacity='0';return;}
+    const step=now=>{const p=Math.min(1,(now-start)/ms);el.style.opacity=String(from*(1-p));if(p<1)this.videoFadeRaf=requestAnimationFrame(step);else this.videoFadeRaf=null;};
+    this.videoFadeRaf=requestAnimationFrame(step);
   }
   resetVideo(){
+    cancelAnimationFrame(this.videoFadeRaf);this.videoFadeRaf=null;
     clearTimeout(this.videoFadeTimer);clearTimeout(this.videoEndTimer);
     if(!this.vb)return;
     this.vb.pause();this.vb.style.transition='none';this.vb.style.opacity=0;this.vb.style.display='none';this.vb.removeAttribute('src');this.vb.load();delete this.vb.dataset.url;this.videoKey=null;

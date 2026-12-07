@@ -63,7 +63,7 @@ function coreCommand(state,input) {
     input={...input,action:'stop'};
    }else{if(active&&active.slideIndex===(cue.slideIndex||0))cue.slideIndex++;input={...input,action:'play'};}
   }
-  else if(cue?.kind==='video') input={...input,action:active?(active.playing?'stop':'play'):'play'};
+  else if(cue?.kind==='video') input={...input,action:'play'};
   else input={...input,action:active?'stop':'play'};
  }
  if(input.action==='take-selected'||input.action==='stop-selected')input={...input,action:input.action==='take-selected'?'play':'stop',id:state.selectedId};
@@ -232,8 +232,9 @@ function coreCommand(state,input) {
    }
    if(cue.kind==='video'){
     const current=state.mediaSession?.cueId===id&&state.mediaSession.mode==='video'?state.mediaSession:null;
+    if(current&&current.fading){state.revision++;return sync(state);}
     if(current&&current.playing){
-     state.mediaSession={...current,id:randomUUID(),mode:'empty',kind:'empty',entries:[],loop:[],stepAt:Date.now(),cued:false,playing:false,fadeMs:2000,audioFadeMs:2000};
+     current.fading=true;current.fadeStartedAt=Date.now();
      state.revision++;return sync(state);
     }
     if(current&&current.cued){
