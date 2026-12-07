@@ -178,10 +178,7 @@ function render() {
   setText('showName', rundown?.name || 'No show selected');
   setText('projectName', project?.name || '');
   const live = actives.length > 0;
-  const badge = $('onAirState');
-  if (badge) badge.dataset.live = String(live);
   document.querySelector('.board')?.classList.toggle('is-empty', !live);
-  setText('onAirText', live ? 'ON AIR' : 'OFF AIR');
   renderCurrent(actives);
   renderVbTimer(actives);
   renderTimeline(actives, info);
@@ -395,23 +392,15 @@ function paintTimers() {
   timelinePaint?.();
 }
 
-function setConnection(value) {
-  const node = $('connection');
-  if (node) node.dataset.state = value;
-  setText('connectionText', value === 'online' ? 'LIVE' : value === 'offline' ? 'RECONNECTING' : 'CONNECTING');
-}
-
 function boot() {
-  fetch('/api/state', { cache: 'no-store' }).then(response => response.json()).then(next => { applyState(next); setConnection('online'); render(); }).catch(() => {});
+  fetch('/api/state', { cache: 'no-store' }).then(response => response.json()).then(next => { applyState(next); render(); }).catch(() => {});
   const events = new PlayerEvents();
   events.onmessage = event => {
     try {
       applyState(JSON.parse(event.data));
-      setConnection('online');
       render();
     } catch (error) { console.error(error); }
   };
-  events.onerror = () => setConnection('offline');
   setInterval(paintTimers, 120);
 }
 

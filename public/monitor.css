@@ -30,16 +30,6 @@ body{
 .brand-logo{height:34px;width:auto;display:block;flex:none;align-self:center}
 .show-name{font-size:26px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#e8eefb;letter-spacing:.2px}
 .project-name{font-size:11px;font-weight:650;letter-spacing:2px;text-transform:uppercase;color:var(--muted-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.status{display:flex;align-items:center;gap:20px;flex:none}
-.connection{display:flex;align-items:center;gap:8px;font-size:11px;font-weight:700;letter-spacing:1.7px;color:var(--muted)}
-.connection i{width:8px;height:8px;border-radius:50%;background:var(--warn)}
-.connection[data-state=online] i{background:var(--live);box-shadow:0 0 9px var(--live)}
-.connection[data-state=offline] i{background:var(--danger);box-shadow:0 0 9px var(--danger)}
-.on-air-state{display:flex;align-items:center;gap:9px;padding:8px 13px;border:1px solid var(--line);border-radius:6px;background:#0b1119;color:var(--muted);font-size:11px;font-weight:700;letter-spacing:2px}
-.on-air-state i{width:9px;height:9px;border-radius:50%;background:#465469}
-.on-air-state[data-live=true]{background:#10241d;border-color:#2f6f58;color:#dfffee}
-.on-air-state[data-live=true] i{background:var(--live);box-shadow:0 0 11px var(--live);animation:pulse 1.6s infinite}
-@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
 
 .board{flex:1;min-height:0;display:flex;flex-direction:column;gap:18px;padding:18px 32px 24px}.board.is-empty{justify-content:center;gap:26px}.board.is-empty .next{flex:none}.board.is-empty .next-content{flex:none}
 .section-label{font-size:14px;font-weight:700;letter-spacing:3px;color:var(--muted-2)}
