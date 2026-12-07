@@ -3,13 +3,6 @@ const mediaKinds=['sponsor','empty','image','video'];
 function durationLabel(seconds){return Number.isFinite(seconds)?`${Math.floor(seconds/60)}:${String(Math.round(seconds%60)).padStart(2,'0')}`:'';}
 async function readMedia(){try{mediaAssets=await(await fetch('/api/media')).json();}catch{}}
 readMedia().then(()=>{if(typeof state!=='undefined'&&state&&!document.activeElement?.isContentEditable)render();});
-function renderSpecialSettings(cue,card){
- const button=el('button',sponsorOpen.has(cue.id)?'▾':'▸','song-toggle');button.type='button';button.setAttribute('aria-label',`Media elements for ${cue.name}`);button.onclick=e=>{e.stopPropagation();sponsorOpen.has(cue.id)?sponsorOpen.delete(cue.id):sponsorOpen.add(cue.id);render();};card.querySelector('.cue-top').prepend(button);
- if(!sponsorOpen.has(cue.id))return;
- const wrap=el('div',undefined,'sponsor-editor');wrap.onclick=e=>e.stopPropagation();wrap.onkeydown=e=>e.stopPropagation();card.append(wrap);
- const config=state.projects.find(p=>p.id===state.projectId).sponsor;
- async function save(next){await send({action:'sponsor-save',config:next});}
- function changeList(key,id,patch){const c=structuredClone(config);Object.assign(c[key].find(x=>x.id===id),patch);return save(c);}
  function assetRow(label,assetId,kind,assign,extra){
   const row=el('div',undefined,'media-element'),asset=mediaAssets[assetId];
   const text=el('div',undefined,'media-element-name');text.append(el('strong',label),el('small',asset?`${asset.name} · ${asset.status}${asset.duration?' · '+durationLabel(asset.duration):''}${asset.loudness?.verified?' · −23 LUFS':''}${asset.error?' · '+asset.error:''}`:'Drop a file or choose media'));
@@ -24,6 +17,14 @@ function renderSpecialSettings(cue,card){
   }
   if(extra)extra(row);return row;
  }
+
+function renderSpecialSettings(cue,card){
+ const button=el('button',sponsorOpen.has(cue.id)?'▾':'▸','song-toggle');button.type='button';button.setAttribute('aria-label',`Media elements for ${cue.name}`);button.onclick=e=>{e.stopPropagation();sponsorOpen.has(cue.id)?sponsorOpen.delete(cue.id):sponsorOpen.add(cue.id);render();};card.querySelector('.cue-top').prepend(button);
+ if(!sponsorOpen.has(cue.id))return;
+ const wrap=el('div',undefined,'sponsor-editor');wrap.onclick=e=>e.stopPropagation();wrap.onkeydown=e=>e.stopPropagation();card.append(wrap);
+ const config=state.projects.find(p=>p.id===state.projectId).sponsor;
+ async function save(next){await send({action:'sponsor-save',config:next});}
+ function changeList(key,id,patch){const c=structuredClone(config);Object.assign(c[key].find(x=>x.id===id),patch);return save(c);}
  if(cue.kind==='empty'){
   const row=el('div',undefined,'sponsor-controls'),targetLabel=el('label','Channel '),target=el('select'),overrideLabel=el('label','Disable sponsor lock '),override=el('input');
   target.append(new Option('GFX','graphics'),new Option('VB / STK','media'));target.value=cue.outputScope||'media';override.type='checkbox';override.checked=Boolean(cue.disableLock);
@@ -57,13 +58,7 @@ mediaPoll=setInterval(async()=>{const before=JSON.stringify(mediaAssets);await r
 
 
 function renderVbCue(cue,card){
- const asset=mediaAssets[cue.assetId];
- const row=el('div',undefined,'sponsor-controls');
- row.append(el('small',asset?`${asset.name} · ${durationLabel(asset.duration)}${asset.status==='ready'?'':' · '+asset.status}`:'No VB video selected','hint'));
- if(mode==='edit'){
-  const select=el('select');select.setAttribute('aria-label','VB video');select.append(new Option('Select video…',''));for(const a of Object.values(mediaAssets).filter(a=>a.kind==='video'))select.append(new Option(a.name+(a.status==='ready'?'':` (${a.status})`),a.id));select.value=cue.assetId||'';select.onchange=()=>send({action:'video-save',id:cue.id,assetId:select.value||null});row.append(select);
- }
- card.append(row);
+ card.append(assetRow('VB video',cue.assetId,'video',assetId=>send({action:'video-save',id:cue.id,assetId})));
 }
 function renderSpecial(cue,card){
  const session=state.mediaSession,active=session?.cueId===cue.id&&session.mode!=='empty';
