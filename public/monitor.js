@@ -180,6 +180,7 @@ function render() {
   const live = actives.length > 0;
   const badge = $('onAirState');
   if (badge) badge.dataset.live = String(live);
+  document.querySelector('.board')?.classList.toggle('is-empty', !live);
   setText('onAirText', live ? 'ON AIR' : 'OFF AIR');
   renderCurrent(actives);
   renderVbTimer(actives);
@@ -324,8 +325,9 @@ function renderNext(info, actives) {
   const box = $('nextContent');
   box.replaceChildren();
   if (info.nextSlide) {
-    box.append(el('div', 'next-kicker', `SANGTEKST · NEXT SLIDE ${info.nextSlide.index + 1} / ${info.nextSlide.total}`));
-    box.append(el('div', 'next-title', info.nextSlide.text || '(blank slide)'));
+    const kicker = el('div', 'next-kicker');
+    kicker.append(el('span', 'next-type-label', 'SANGTEKST'), el('span', 'muted', `NEXT SLIDE ${info.nextSlide.index + 1} / ${info.nextSlide.total}`));
+    box.append(kicker, el('div', 'next-title', info.nextSlide.text || '(blank slide)'));
     return;
   }
   const target = info.target;
@@ -346,7 +348,7 @@ function renderNext(info, actives) {
             ? { primary: target.name || 'Clear', secondary: '' }
             : { primary: graphicFields(target)[0] || target.name || 'Super', secondary: graphicFields(target)[1] || '' };
   const kicker = el('div', 'next-kicker');
-  kicker.append(el('span', undefined, cueType(target)));
+  kicker.append(el('span', 'next-type-label', cueType(target)));
   const groupName = displayGroup(group.group?.name, content.primary);
   if (groupName) kicker.append(el('span', 'muted', groupName));
   box.append(kicker, el('div', 'next-title', content.primary));
