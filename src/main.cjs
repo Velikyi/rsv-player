@@ -4,7 +4,7 @@ const { spawn } = require('node:child_process');
 const { createServer } = require('./server.cjs');
 const { Hardware } = require('./hardware.cjs');
 const { readSettings } = require('./settings.cjs');
-const playerUserData=app.getPath('userData');app.setName('RSV Player');app.setPath('userData',playerUserData);
+const playerUserData=path.join(app.getPath('appData'),'html-player');app.setName('RSV Player');app.setPath('userData',playerUserData);process.title='RSV Player';
 const settingsFile=path.join(playerUserData,'settings.json');
 const hardware = new Hardware();
 
@@ -96,7 +96,7 @@ function output(channel = 1) {
 }
 
 app.whenReady().then(() => {
-  if(process.platform==='darwin'){app.setActivationPolicy('regular');app.dock.show();}
+  if(process.platform==='darwin'){app.setActivationPolicy('regular');app.dock.show();const dockIcon=nativeImage.createFromPath(path.resolve(__dirname,'../assets/app-icon.png'));if(!dockIcon.isEmpty())app.dock.setIcon(dockIcon);}
   powerBlock = powerSaveBlocker.start('prevent-app-suspension');
   const port = readSettings(settingsFile).port;
   server = createServer({ storage: path.join(app.getPath('userData'), 'project.json'), hardware, settingsFile, actions: { installUpdate: beginInstall, restart: restartApp } });
