@@ -42,17 +42,30 @@ api.htmlPlayerManualReady=true;
 api.play=async()=>{live=true;const token=++generation;cancel();root.querySelectorAll('.stop-dust').forEach(n=>n.remove());graphic.style.maskImage='none';$('flare').style.visibility='';graphic.style.opacity='0';await document.fonts.ready;if(token!==generation||!live)return;fit();graphic.style.opacity='1';backdrop.style.opacity='1';
  animate(graphic,[{opacity:0},{opacity:1}],{duration:280});
  const width=copy.offsetWidth;
- const duration=2800;
+ // Intro timing. Original speed: 896ms orbit, text reveal 1261–2762ms, ready 3250ms.
+ // Shortened only the opening orbit/pre-roll; the 1904ms flight and ~1500ms reveal speed are unchanged.
+ const intro={orbit:500,revealStart:865,revealSpan:1501,revealTail:488};
+ const duration=intro.orbit+1904;
+ const revealTotal=intro.revealStart+intro.revealSpan+intro.revealTail;
+ const oldReveal={start:1261,end:2762,duration:3250};
+ const orbit=intro.orbit/duration;
  copy.style.maskImage='linear-gradient(90deg,#000 calc(var(--reveal) - 116px),rgba(0,0,0,.85) calc(var(--reveal) - 71px),rgba(0,0,0,.4) calc(var(--reveal) - 6px),transparent calc(var(--reveal) + 64px))';copy.style.maskSize='calc(100% + 128px) calc(100% + 128px)';copy.style.maskPosition='-64px -64px';copy.style.maskClip='no-clip';copy.style.maskRepeat='no-repeat';
- const revealFrames=[];for(let i=0;i<=100;i++){const t=i/100,eased=t*t*(2-t),u=Math.max(0,(eased-.32)/.68);revealFrames.push({offset:t*.85,'--reveal':`${u*(width+28)}px`,opacity:Math.min(1,u*2.8)});}revealFrames.push({offset:1,'--reveal':`${width+200}px`,opacity:1});
- const reveal=animate(copy,revealFrames,{duration:duration+450,easing:'linear'});
+ const revealFrames=[];
+ for(let i=0;i<=100;i++){
+  const t=i/100,eased=t*t*(2-t),u=Math.max(0,(eased-.32)/.68);
+  const oldTime=t*.85*oldReveal.duration;
+  const time=oldTime<=oldReveal.start?oldTime*(intro.revealStart/oldReveal.start):intro.revealStart+(oldTime-oldReveal.start)*(intro.revealSpan/(oldReveal.end-oldReveal.start));
+  revealFrames.push({offset:Math.min(1,time/revealTotal),'--reveal':`${u*(width+28)}px`,opacity:Math.min(1,u*2.8)});
+ }
+ revealFrames.push({offset:1,'--reveal':`${width+200}px`,opacity:1});
+ const reveal=animate(copy,revealFrames,{duration:revealTotal,easing:'linear'});
  reveal.finished.then(()=>{if(token===generation&&live)(options.onReady||window.htmlPlayerReady)?.();}).catch(()=>{});
  backdrop.style.maskImage='linear-gradient(90deg,#000 calc(var(--reveal) - 220px),rgba(0,0,0,.75) calc(var(--reveal) - 70px),rgba(0,0,0,.3) calc(var(--reveal) + 130px),transparent calc(var(--reveal) + 330px))';
  backdrop.style.maskSize='100% 100%';backdrop.style.maskPosition='0 0';backdrop.style.maskRepeat='no-repeat';
  const shadowReveal=revealFrames.map(frame=>({...frame}));shadowReveal[shadowReveal.length-1]['--reveal']=`${width+560}px`;
- animate(backdrop,shadowReveal,{duration:duration+450,easing:'linear'});
+ animate(backdrop,shadowReveal,{duration:revealTotal,easing:'linear'});
  $('rule').style.opacity='1';
- function flight(t){if(t>1){const tail=t-1,travel=.4*(1-Math.exp(-tail/.4));return{x:width+28+travel*(width-4)/.68,y:43+(28*Math.PI/.68)*.12*(1-Math.exp(-tail/.12))};}if(t<.32){const angle=t/.32*Math.PI*2;return {x:32+38*Math.sin(angle),y:38+28*Math.cos(angle)};}const u=(t-.32)/.68;return{x:32+(width+28-32)*u,y:66-23*(u*u*(3-2*u))+Math.sin(u*Math.PI*2)*14};}
+ function flight(t){if(t>1){const tail=t-1,travel=.4*(1-Math.exp(-tail/.4));return{x:width+28+travel*(width-4)/.68,y:43+(28*Math.PI/.68)*.12*(1-Math.exp(-tail/.12))};}if(t<orbit){const angle=t/orbit*Math.PI*2;return {x:32+38*Math.sin(angle),y:38+28*Math.cos(angle)};}const u=(t-orbit)/(1-orbit);return{x:32+(width+28-32)*u,y:66-23*(u*u*(3-2*u))+Math.sin(u*Math.PI*2)*14};}
  const starDuration=duration+650;
  // Bake the flight easing into positions, then carry its motion through the fade.
  const flightFrames=[];
