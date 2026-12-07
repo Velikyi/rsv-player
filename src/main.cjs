@@ -64,6 +64,9 @@ function restartApp() {
 }
 app.commandLine.appendSwitch('force-device-scale-factor', '1');
 app.commandLine.appendSwitch('autoplay-policy','no-user-gesture-required');
+app.commandLine.appendSwitch('disable-background-timer-throttling');
+app.commandLine.appendSwitch('disable-renderer-backgrounding');
+app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
 let server, base, tray, quitting = false, hardwarePoll, controllerWindow, monitorWindow, powerBlock;
 if (!app.requestSingleInstanceLock()) app.quit();
 function controller() {
@@ -71,7 +74,7 @@ function controller() {
     if(controllerWindow.isMinimized())controllerWindow.restore();
     controllerWindow.show();controllerWindow.focus();app.focus({steal:true});return;
   }
-  const window=controllerWindow=new BrowserWindow({show:false,width:1440,height:950,backgroundColor:'#101319',title:'RSV Player',webPreferences:{nodeIntegration:false,contextIsolation:true,sandbox:true}});
+  const window=controllerWindow=new BrowserWindow({show:false,width:1440,height:950,backgroundColor:'#101319',title:'RSV Player',webPreferences:{nodeIntegration:false,contextIsolation:true,sandbox:true,backgroundThrottling:false}});
   window.once('ready-to-show',()=>{if(!quitting){window.show();window.focus();app.focus({steal:true});}});
   window.loadURL(`${base}/rundown.html`);
   window.on('close',event=>{if(!quitting){event.preventDefault();window.hide();}});
@@ -99,7 +102,8 @@ function output(channel = 1) {
   const existing=programWindows.get(channel);
   const reveal=window=>{if(window.isDestroyed()||quitting)return;if(window.isMinimized())window.restore();window.show();window.focus();app.focus({steal:true});};
   if(existing&&!existing.isDestroyed()){reveal(existing);return existing;}
-  const window = new BrowserWindow({ show:false,width:1920,height:1080,transparent:true,backgroundColor:'#00000000',frame:false,title:`RSV Player — ${channel===2?'VB / STK':'Graphics'} program`,webPreferences:{nodeIntegration:false,contextIsolation:true,sandbox:true} });
+  const opaque = channel === 2;
+  const window = new BrowserWindow({ show:false,width:1920,height:1080,transparent:!opaque,backgroundColor:opaque?'#000000':'#00000000',frame:false,title:`RSV Player — ${channel===2?'VB / STK':'Graphics'} program`,webPreferences:{nodeIntegration:false,contextIsolation:true,sandbox:true,backgroundThrottling:false} });
   programWindows.set(channel,window);
   window.once('ready-to-show',()=>reveal(window));
   window.on('closed',()=>{if(programWindows.get(channel)===window)programWindows.delete(channel);});

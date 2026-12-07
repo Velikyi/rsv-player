@@ -13,7 +13,7 @@
 .sponsor-inline>summary>span{color:#8b9cb6;font-size:11px}.sponsor-inline>summary>output{margin-left:auto;color:#9ccfb9;font-size:11px}
 .integrated-workspace #graphicsWorkspace{height:auto;overflow:visible}.integrated-workspace #sponsorController,.integrated-workspace #graphicsController{height:260px;min-height:150px}
 .integrated-workspace>.program-previews{overflow:auto;height:100%;padding:14px;min-width:0}.program-previews .panel{padding:14px;margin-bottom:14px}.program-previews .panelhead{margin-bottom:10px}.program-previews h2{font-size:16px;letter-spacing:2px;margin:0;color:#eef2ff}.program-previews .panelhead .hint{font-size:11px}.workspace-monitor{margin-top:12px}.workspace-monitor label{display:flex;justify-content:space-between;margin:0 0 5px}.workspace-monitor input{padding:0;accent-color:#8194ff}.workspace-monitor small{font-size:10px;letter-spacing:0}.workspace-monitor output{font:12px monospace}
-.integrated-workspace .preview iframe{width:1920px;height:1080px}.integrated-workspace #selectedPreviewPanel[hidden]{display:none}
+.integrated-workspace .preview iframe{width:1920px;height:1080px}#gfxPreview,#vbPreview{width:960px;height:540px}.integrated-workspace #selectedPreviewPanel[hidden]{display:none}
 @media(max-width:850px){.integrated-workspace,.integrated-workspace.sponsor-hidden{grid-template-columns:minmax(300px,55%) 6px minmax(260px,1fr);overflow-x:auto}.sponsor-inline>summary>span{display:none}}
 
 .preview-controls{display:flex;gap:8px;margin-top:10px}.preview-controls button,.output-preview .panelhead button{font-size:11px;padding:6px 10px}.program-previews #selectedPreviewBox[hidden],.program-previews #selectedPreviewNotice[hidden]{display:none}

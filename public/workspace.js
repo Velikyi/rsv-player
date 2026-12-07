@@ -30,7 +30,11 @@ workspaceEvents.onmessage=e=>{
 
  if(selectedCue?.kind==='image')previewCue(selectedCue);
 };
-for(const box of document.querySelectorAll('.program-previews .preview'))new ResizeObserver(entries=>{box.querySelector('iframe').style.transform=`scale(${entries[0].contentRect.width/1920})`;}).observe(box);
+for(const box of document.querySelectorAll('.program-previews .preview')){
+ const iframe=box.querySelector('iframe');if(!iframe)continue;
+ const renderWidth=Number(iframe.dataset.renderWidth)||1920;
+ new ResizeObserver(entries=>{iframe.style.transform=`scale(${entries[0].contentRect.width/renderWidth})`;}).observe(box);
+}
 let selectedCue=null;
 const selectedFrame=document.getElementById('selectedPreview'),selectedPanel=document.getElementById('selectedPreviewPanel');
 let previewKey;

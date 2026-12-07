@@ -94,7 +94,8 @@ class Hardware {
     const fps = channel.mode === '1080p25' ? 25 : channel.mode === '1080p5994' ? 60 : 50;
     const child = spawn(helper, ['--output', channel.device, channel.mode, channel.alpha || 'straight', channel.outputMode || 'key-fill', channel.id===2?'--audio':'--no-audio'], { stdio: ['pipe', 'pipe', 'pipe', 'pipe'] });
     this.status[channel.id] = { status: 'starting', device: channel.device, mode: channel.mode };
-    const window = new BrowserWindow({ show: false, useContentSize: true, width, height, transparent: true, backgroundColor: '#00000000', webPreferences: { preload:path.join(__dirname,'playout-preload.cjs'),additionalArguments:[channel.id===2?'--native-audio':'--mute-audio'],offscreen: true, backgroundThrottling: false, nodeIntegration: false, contextIsolation: true, sandbox: true } });
+    const opaque = channel.id === 2 && (channel.outputMode || 'key-fill') === 'fill-only';
+    const window = new BrowserWindow({ show: false, useContentSize: true, width, height, transparent: !opaque, backgroundColor: opaque ? '#000000' : '#00000000', webPreferences: { preload:path.join(__dirname,'playout-preload.cjs'),additionalArguments:[channel.id===2?'--native-audio':'--mute-audio'],offscreen: true, backgroundThrottling: false, nodeIntegration: false, contextIsolation: true, sandbox: true } });
     child.stdio[3].on('error',error=>{console.error('Native audio pipe:',error.message);});
     let blocked = false, pending, outputText = '';
     let painted=0,sent=0,superseded=0,conversionMs=0,restarting=false;
