@@ -17,9 +17,20 @@ function patch() {
 
   const name = spawnSync('plutil', ['-extract', 'CFBundleName', 'raw', '-o', '-', plist], { encoding: 'utf8' }).stdout.trim();
   const installedIcon = path.join(resources, 'app-icon.icns');
-  if (name === 'RSV Player' && fs.existsSync(installedIcon)) return false;
+  const executable = path.join(appPath, 'Contents', 'MacOS', 'Electron');
+  const brandedExecutable = path.join(appPath, 'Contents', 'MacOS', 'RSV Player');
+  const pathFile = path.join(root, 'node_modules', 'electron', 'path.txt');
+  const pathValue = fs.existsSync(pathFile) ? fs.readFileSync(pathFile, 'utf8') : '';
+  if (name === 'RSV Player' && fs.existsSync(installedIcon) && fs.existsSync(brandedExecutable) && pathValue === 'Electron.app/Contents/MacOS/RSV Player') return false;
 
   fs.copyFileSync(icon, installedIcon);
+  if (!fs.existsSync(brandedExecutable)) {
+    try { fs.renameSync(executable, brandedExecutable); }
+    catch { fs.copyFileSync(executable, brandedExecutable); fs.chmodSync(brandedExecutable, 0o755); }
+  } else if (fs.existsSync(executable)) {
+    fs.unlinkSync(executable);
+  }
+  fs.writeFileSync(pathFile, 'Electron.app/Contents/MacOS/RSV Player');
   const set = (key, value) => {
     let result = spawnSync('plutil', ['-replace', key, '-string', value, plist], { stdio: 'ignore' });
     if (result.status !== 0) result = spawnSync('plutil', ['-insert', key, '-string', value, plist], { stdio: 'ignore' });
@@ -28,6 +39,7 @@ function patch() {
   set('CFBundleName', 'RSV Player');
   set('CFBundleDisplayName', 'RSV Player');
   set('CFBundleIconFile', 'app-icon.icns');
+  set('CFBundleExecutable', 'RSV Player');
 
   // The bundle is ad-hoc signed; re-sign the modified bundle so macOS accepts it.
   spawnSync('codesign', ['--force', '--sign', '-', appPath], { stdio: 'ignore' });
