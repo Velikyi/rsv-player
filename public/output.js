@@ -1,11 +1,12 @@
 const stage=document.getElementById('stage'), frames=new Map();
 const pendingStops=new Map();
-const mediaKinds=['sponsor','empty','image'];
+const mediaKinds=['sponsor','empty','image','video'];
 const sponsorPlayer=new SponsorPlayer(stage);
 function removeStopped(item,delay){clearTimeout(item.timer);item.timer=setTimeout(()=>{const source=item.frame.contentWindow;item.frame.remove();pendingStops.delete(source);},delay);}
 addEventListener('message',event=>{const item=pendingStops.get(event.source);if(item&&event.data?.type==='html-player-template-stopping'&&Number.isFinite(event.data.durationMs))removeStopped(item,Math.min(10000,Math.max(0,event.data.durationMs))+100);});
 const channel=Number(new URLSearchParams(location.search).get('channel')||1);
 const view=new URLSearchParams(location.search).get('view')||(channel===2?'media':'graphics');
+if(view==='media'){document.documentElement.style.background='#000';document.body.style.background='#000';}
 function scale(){stage.style.transform=`scale(${Math.min(innerWidth/1920,innerHeight/1080)})`;}
 addEventListener('resize',scale);scale();
 function invoke(frame,method,data){frame.contentWindow.postMessage({type:'html-player',method,data},'*');}

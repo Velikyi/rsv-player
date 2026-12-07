@@ -28,7 +28,7 @@ if(integratedController){
  document.addEventListener('pointerdown',e=>{if(!menu.contains(e.target)&&!cog.contains(e.target))closeTiming();});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!menu.hidden){e.preventDefault();e.stopImmediatePropagation();closeTiming();}},true);
 
- const allowed=['graphic','lyrics','image','empty','group','sponsor','sponsor-slides','sponsor-logo'];
+ const allowed=['graphic','lyrics','image','empty','group','sponsor','sponsor-slides','sponsor-logo','video'];
  for(const option of [...document.getElementById('cueType').options])if(!allowed.includes(option.value))option.remove();
 }
 

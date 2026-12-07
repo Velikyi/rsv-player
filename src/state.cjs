@@ -2,7 +2,7 @@ const { randomUUID } = require('node:crypto');
 const sponsorLogic=require('./sponsor.cjs');
 const {unifyRundown,sponsorLocked,protectSponsor}=require('./unified-rundown.cjs');
 const{normalizeOutputs,sponsorOutput}=require('./outputs.cjs');
-const mediaKinds=['sponsor','empty','image'];
+const mediaKinds=['sponsor','empty','image','video'];
 const cueColours = require('../public/cue-colors.json').map(colour=>colour.value);
 const lyricsTemplate={name:'Lyrics — two lines',file:'/templates/lyrics.html',channel:1,layer:20,fields:{text:''},kind:'lyrics'};
 function templateKind(t){return t.kind==='lyrics'||t.file==='/templates/lyrics.html'?'lyrics':'graphic';}
@@ -63,6 +63,7 @@ function coreCommand(state,input) {
     input={...input,action:'stop'};
    }else{if(active&&active.slideIndex===(cue.slideIndex||0))cue.slideIndex++;input={...input,action:'play'};}
   }
+  else if(cue?.kind==='video') input={...input,action:active?(active.playing?'stop':'play'):'play'};
   else input={...input,action:active?'stop':'play'};
  }
  if(input.action==='take-selected'||input.action==='stop-selected')input={...input,action:input.action==='take-selected'?'play':'stop',id:state.selectedId};
@@ -143,7 +144,7 @@ function coreCommand(state,input) {
   const index=input.beforeId?state.rundown.findIndex(c=>c.id===input.beforeId):state.rundown.length;if(index<0)throw Error('Insertion cue missing');
   const project=state.projects.find(p=>p.id===state.projectId);if(!project.sponsor)project.sponsor=sponsorLogic.defaults();
   if(input.kind==='sponsor'&&!['full','slides','logo'].includes(input.sponsorMode||'full'))throw Error('Unknown sponsor mode');
-  state.rundown.splice(index,0,{id:randomUUID(),kind:input.kind,name:input.name||({sponsor:'Sponsorvegg',empty:'EMPTY',image:'Image'})[input.kind],sponsorMode:input.sponsorMode||'full',longFade:Boolean(input.longFade),assetId:input.assetId||null,useBackground:Boolean(input.useBackground),...(input.kind==='empty'?{outputScope:'media'}:{}),data:{}});
+  state.rundown.splice(index,0,{id:randomUUID(),kind:input.kind,name:input.name||({sponsor:'Sponsorvegg',empty:'EMPTY',image:'Image',video:'VB video'})[input.kind],sponsorMode:input.sponsorMode||'full',longFade:Boolean(input.longFade),assetId:input.assetId||null,useBackground:Boolean(input.useBackground),...(input.kind==='empty'?{outputScope:'media'}:{}),data:{}});
  }else if(action==='group-add'){
   const index=input.beforeId?state.rundown.findIndex(c=>c.id===input.beforeId):state.rundown.length;if(index<0)throw Error('Insertion cue missing');
   state.rundown.splice(index,0,{id:randomUUID(),kind:'group',name:input.name?.trim()||'New group',data:{}});
@@ -177,12 +178,13 @@ function coreCommand(state,input) {
   }
   else if(action==='stop'){
    const mediaActive=state.mediaSession?.cueId===id&&state.mediaSession.mode!=='empty';
-   if(state.mediaSession?.cueId===id){state.sponsorLock=null;state.mediaSession={...state.mediaSession,id:randomUUID(),mode:'empty',kind:'empty',entries:[],loop:[],stepAt:Date.now(),fadeMs:1500,audioFadeMs:6000};}
+   if(state.mediaSession?.cueId===id){state.sponsorLock=null;state.mediaSession={...state.mediaSession,id:randomUUID(),mode:'empty',kind:'empty',entries:[],loop:[],stepAt:Date.now(),cued:false,playing:false,fadeMs:2000,audioFadeMs:2000};}
    if(active)delete state.layers[active[0]];
    if((active||mediaActive&&cue.kind==='image')&&cue.kind!=='lyrics'&&state.timing.autoFollow&&state.selectedId===id){const i=state.rundown.findIndex(c=>c.id===id),next=state.rundown.slice(i+1).find(c=>c.kind!=='group'&&!c.floated);if(next){state.selectedId=next.id;if(next.kind==='lyrics')next.slideIndex=0;}}
   }
   else if(action==='empty-save'){if(cue.kind!=='empty'||!['graphics','media'].includes(input.outputScope)||typeof input.disableLock!=='boolean')throw Error('Invalid Clear settings');cue.outputScope=input.outputScope;cue.disableLock=input.disableLock;}
   else if(action==='image-save'){if(cue.kind!=='image')throw Error('Not an image cue');if(input.assetId!==undefined)cue.assetId=input.assetId;if(input.useBackground!==undefined)cue.useBackground=Boolean(input.useBackground);}
+  else if(action==='video-save'){if(cue.kind!=='video')throw Error('Not a VB video cue');if(input.assetId!==undefined)cue.assetId=input.assetId;}
   else if(action==='sponsor-take'){if(cue.kind!=='sponsor')throw Error('Not a sponsor cue');state.selectedId=id;if(state.mediaSession?.cueId===id&&state.mediaSession.mode!=='empty'&&state.mediaSession.config){state.mediaSession.manualTake=input.assetId;}else{state.mediaSession={id:randomUUID(),pending:true,cueId:id,projectId:project.id,kind:'sponsor',mode:cue.sponsorMode,longFade:cue.longFade,manualTake:input.assetId,previous:state.mediaSession};state.sponsorLock={locked:!cue.sponsorFinal,cueId:cue.id};}}
   else if(action==='sponsor-cue-save'){if(cue.kind!=='sponsor'||!['full','slides','logo'].includes(input.sponsorMode))throw Error('Unknown sponsor mode');cue.sponsorMode=input.sponsorMode;cue.longFade=Boolean(input.longFade);if(input.sponsorFinal!==undefined)cue.sponsorFinal=Boolean(input.sponsorFinal);}
   else if(action==='delete'){for(const p of state.projects)for(const r of p.rundowns)r.cues=r.cues.filter(c=>c.id!==id);if(active)delete state.layers[active[0]];}
@@ -227,6 +229,19 @@ function coreCommand(state,input) {
      state.layers={};if(state.timing.autoFollow){const index=state.rundown.findIndex(c=>c.id===id),next=state.rundown.slice(index+1).find(c=>c.kind!=='group'&&!c.floated);if(next)state.selectedId=next.id;}
      state.revision++;return sync(state);
     }
+   }
+   if(cue.kind==='video'){
+    const current=state.mediaSession?.cueId===id&&state.mediaSession.mode==='video'?state.mediaSession:null;
+    if(current&&current.playing){
+     state.mediaSession={...current,id:randomUUID(),mode:'empty',kind:'empty',entries:[],loop:[],stepAt:Date.now(),cued:false,playing:false,fadeMs:2000,audioFadeMs:2000};
+     state.revision++;return sync(state);
+    }
+    if(current&&current.cued){
+     state.mediaSession={...current,cued:false,playing:true,startedAt:Date.now(),stepAt:Date.now()};
+     state.revision++;return sync(state);
+    }
+    state.mediaSession={id:randomUUID(),pending:true,cueId:id,projectId:project.id,kind:'video',mode:'video',cued:true,playing:false,previous:state.mediaSession};
+    state.sponsorLock=null;state.revision++;return sync(state);
    }
    if(mediaKinds.includes(cue.kind)){
     // Locked sponsor output ignores STK / EMPTY takes, while the rundown keeps moving.

@@ -146,6 +146,10 @@ function createServer({ storage, hardware, mediaRoot, actions, settingsFile } = 
       if(library.assets[cue.assetId]?.status!=='ready')throw Error('Import a ready image first');
       if(cue.useBackground&&library.assets[project.sponsor?.background]?.status!=='ready')throw Error('Import the project background loop first');
       trial.mediaSession={...pending,pending:false,mode:'image',config:project.sponsor,assetId:cue.assetId,useBackground:Boolean(cue.useBackground),backgroundStartedAt:pending.previous?.backgroundStartedAt||Date.now(),fadeMs:project.sponsor?.crossfadeMs??1000,stepAt:Date.now()};delete trial.mediaSession.previous;
+    }else if(pending.kind==='video'){
+      const asset=library.assets[cue.assetId];
+      if(asset?.status!=='ready'||asset.kind!=='video')throw Error('Import a ready video first');
+      trial.mediaSession={...pending,pending:false,mode:'video',kind:'video',assetId:cue.assetId,cued:true,playing:false,durationMs:Math.round((asset.duration||0)*1000),stepAt:Date.now(),fadeMs:2000,audioFadeMs:2000};delete trial.mediaSession.previous;
     }else trial.mediaSession={id:pending.id,cueId:pending.cueId,mode:'empty',kind:'empty',fadeMs:1500,audioFadeMs:6000,stepAt:Date.now()};
     const s=trial.mediaSession;if(pending.manualTake)sponsor.take(s,pending.manualTake,library.assets);s.fadeMs=cue.longFade?(project.sponsor?.longFadeMs??6000):s.fadeMs;
     s.media=Object.fromEntries(Object.values(library.assets).filter(a=>a.status==='ready').map(a=>[a.id,{id:a.id,url:a.url,duration:a.duration,kind:a.kind,hasAudio:a.hasAudio,name:a.name}]));

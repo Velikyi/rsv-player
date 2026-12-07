@@ -1,5 +1,5 @@
 const sponsorOpen=new Set();let mediaAssets={},mediaPoll;
-const mediaKinds=['sponsor','empty','image'];
+const mediaKinds=['sponsor','empty','image','video'];
 function durationLabel(seconds){return Number.isFinite(seconds)?`${Math.floor(seconds/60)}:${String(Math.round(seconds%60)).padStart(2,'0')}`:'';}
 async function readMedia(){try{mediaAssets=await(await fetch('/api/media')).json();}catch{}}
 readMedia().then(()=>{if(typeof state!=='undefined'&&state&&!document.activeElement?.isContentEditable)render();});
@@ -56,8 +56,18 @@ function renderSpecialSettings(cue,card){
 mediaPoll=setInterval(async()=>{const before=JSON.stringify(mediaAssets);await readMedia();if(state&&JSON.stringify(mediaAssets)!==before&&(sponsorOpen.size||state.rundown.some(c=>c.kind==='image'))&&!dragCue&&!document.activeElement?.matches('input,select,[contenteditable=true]'))render();},2000);
 
 
+function renderVbCue(cue,card){
+ const asset=mediaAssets[cue.assetId];
+ const row=el('div',undefined,'sponsor-controls');
+ row.append(el('small',asset?`${asset.name} · ${durationLabel(asset.duration)}${asset.status==='ready'?'':' · '+asset.status}`:'No VB video selected','hint'));
+ if(mode==='edit'){
+  const select=el('select');select.setAttribute('aria-label','VB video');select.append(new Option('Select video…',''));for(const a of Object.values(mediaAssets).filter(a=>a.kind==='video'))select.append(new Option(a.name+(a.status==='ready'?'':` (${a.status})`),a.id));select.value=cue.assetId||'';select.onchange=()=>send({action:'video-save',id:cue.id,assetId:select.value||null});row.append(select);
+ }
+ card.append(row);
+}
 function renderSpecial(cue,card){
  const session=state.mediaSession,active=session?.cueId===cue.id&&session.mode!=='empty';
+ if(cue.kind==='video'){renderVbCue(cue,card);return;}
  const gear=el('button','⚙','cue-settings');gear.type='button';gear.setAttribute('aria-label',`Configure ${cue.name}`);gear.onclick=e=>{e.stopPropagation();const url=`sponsor-settings.html?project=${encodeURIComponent(state.projectId)}&rundown=${encodeURIComponent(state.rundownId)}&cue=${encodeURIComponent(cue.id)}&lane=${controllerPane||'graphics'}`;if(parent!==window)parent.postMessage({type:'html-player-open-settings',url,title:cue.name},location.origin);else window.open(url,'sponsor-settings','width=1000,height=800');};
  if(cue.kind!=='image')card.querySelector('.cue-top').append(gear);if(cue.kind==='empty'){const route=el('span',cue.outputScope==='graphics'?'GFX':'VB / STK','cue-route');card.querySelector('.cue-top').insertBefore(route,gear);}
  if(cue.kind==='image'){renderImageCue(cue,card);return;}
