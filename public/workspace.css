@@ -61,4 +61,3 @@
 
 .vb-panel-timer{font:600 22px ui-monospace,SFMono-Regular,Menlo,monospace;color:#c7d6ff;letter-spacing:.5px;padding:4px 10px;border:1px solid #3b4962;border-radius:6px;background:#101826;width:128px;min-width:128px;text-align:right;flex:none}.vb-panel-timer[hidden]{display:block;visibility:hidden}.vb-timeline{margin-top:8px}.vb-timeline[hidden]{display:block;visibility:hidden}.vb-timeline-track{height:5px;border-radius:3px;background:#1b2433;overflow:hidden}.vb-timeline-fill{height:100%;width:0;background:linear-gradient(90deg,#8194ff,#65cba1);transition:width .1s linear}.vb-timeline-labels{display:flex;justify-content:space-between;font:10px ui-monospace,SFMono-Regular,Menlo,monospace;color:#8e9db9;margin-top:3px}
 
-.output-preview .panelhead .output-device-status{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

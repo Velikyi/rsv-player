@@ -54,11 +54,27 @@ function renderSpecialSettings(cue,card){
  }
  const info=el('p','Calculating timing…','hint');wrap.append(info);fetch('/api/sponsor-plan').then(r=>r.json()).then(p=>{if(p)info.textContent=`${p.plays}/${p.requestedPlays} complete video runs · ${p.slideCount} slides per block · ${(p.holdMs/1000).toFixed(2)} s hold + 1 s crossfade${p.missingCount?' · media still missing':''} · after the video deadline: slides loop indefinitely`;}).catch(()=>{});
 }
-mediaPoll=setInterval(async()=>{const before=JSON.stringify(mediaAssets);await readMedia();if(state&&JSON.stringify(mediaAssets)!==before&&(sponsorOpen.size||state.rundown.some(c=>c.kind==='image'))&&!dragCue&&!document.activeElement?.matches('input,select,[contenteditable=true]'))render();},2000);
+mediaPoll=setInterval(async()=>{const before=JSON.stringify(mediaAssets);await readMedia();if(state&&JSON.stringify(mediaAssets)!==before&&(sponsorOpen.size||state.rundown.some(c=>c.kind==='image'||c.kind==='video'))&&!dragCue&&!document.activeElement?.matches('input,select,[contenteditable=true]'))render();},2000);
 
 
 function renderVbCue(cue,card){
- card.append(assetRow('VB video',cue.assetId,'video',assetId=>send({action:'video-save',id:cue.id,assetId})));
+ card.classList.add('cue-simple-media','cue-image','cue-video');card.querySelector('.cue-top').append(el('span','VB / STK','cue-route'));
+ const asset=mediaAssets[cue.assetId],frame=el('button',undefined,'cue-image-frame');frame.type='button';
+ frame.setAttribute('aria-label',mode==='edit'?`Choose video for ${cue.name}`:`Trigger ${cue.name}`);
+ if(asset?.kind==='video'&&asset.status==='ready'){const video=el('video');video.src=asset.url;video.muted=true;video.playsInline=true;video.preload='metadata';video.onloadedmetadata=()=>{try{video.currentTime=0.05;}catch{}};frame.append(video);}
+ const label=el('span',asset?.status==='ready'?(mode==='edit'?'Replace video':''):asset?.status&&asset.status!=='ready'?asset.status==='error'?'Video failed · choose another':'Preparing video…':'Drop video or click to browse','cue-image-label');
+ if(label.textContent)frame.append(label);card.append(frame);
+ if(mode!=='edit'){frame.onclick=e=>{e.stopPropagation();send({action:'trigger',id:cue.id});};return;}
+ const input=el('input');input.type='file';input.accept='video/mp4,video/quicktime,video/x-m4v';input.hidden=true;input.setAttribute('aria-label',`Video file for ${cue.name}`);card.append(input);
+ frame.onclick=e=>{e.stopPropagation();input.click();};input.onclick=e=>e.stopPropagation();input.onchange=()=>put(input.files[0]);
+ frame.ondragover=e=>{e.preventDefault();e.stopPropagation();frame.classList.add('drop-hover');};frame.ondragleave=()=>frame.classList.remove('drop-hover');
+ frame.ondrop=e=>{e.preventDefault();e.stopPropagation();frame.classList.remove('drop-hover');put(e.dataTransfer.files[0]);};
+ async function put(file){
+  if(!file)return;if(!/\.(mp4|mov|m4v)$/i.test(file.name)){label.textContent='Choose an MP4, MOV or M4V video';if(!label.isConnected)frame.append(label);return;}
+  frame.disabled=true;label.textContent='Uploading…';if(!label.isConnected)frame.append(label);
+  try{const response=await fetch('/api/media/upload?name='+encodeURIComponent(file.name),{method:'POST',body:file}),asset=await response.json();if(!response.ok)throw Error(asset.error);mediaAssets[asset.id]=asset;await send({action:'video-save',id:cue.id,assetId:asset.id});render();}
+  catch(error){$('message').textContent=error.message;label.textContent='Upload failed · try again';}finally{frame.disabled=false;}
+ }
 }
 function renderSpecial(cue,card){
  const session=state.mediaSession,active=session?.cueId===cue.id&&session.mode!=='empty';

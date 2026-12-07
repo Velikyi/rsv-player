@@ -164,3 +164,5 @@ header .app-lockup+small{margin-top:2px}
 .vb-timer{margin-left:auto;align-self:center;font:13px ui-monospace,SFMono-Regular,Menlo,monospace;color:#9fb3ff;letter-spacing:.5px;padding:5px 9px;border:1px solid #3b4962;border-radius:5px;background:#111826}.vb-timer[hidden]{display:none}
 
 .integrated-controller .vb-timer{display:none}
+
+.cue-image-frame video{width:100%;height:100%;object-fit:contain;position:absolute;inset:0;background:#000}
