@@ -190,22 +190,18 @@ function render() {
 
 function renderCurrent(actives) {
   const list = $('currentList');
+  const section = document.querySelector('.current');
   list.replaceChildren();
   list.classList.toggle('many', actives.length > 1);
-  if (!actives.length) {
-    const entry = el('div', 'current-entry');
-    entry.style.setProperty('--cue-accent', '#65758d');
-    entry.append(el('div', 'entry-kicker', 'CLEAR'), el('div', 'entry-line entry-clear', 'CLEAR'), el('div', 'entry-empty', 'Nothing on air'));
-    list.append(entry);
-    return;
-  }
+  section.classList.toggle('is-empty', actives.length === 0);
+  if (!actives.length) return;
   actives.forEach(entry => {
     const content = currentContent(entry);
     const row = el('article', 'current-entry');
     row.style.setProperty('--cue-accent', content.accent);
     const kicker = el('div', 'entry-kicker');
     kicker.append(el('span', 'entry-type', content.type));
-    const groupName = entry.type === 'media' ? mediaGroup(entry) : content.group;
+    const groupName = displayGroup(entry.type === 'media' ? groupAt(entry.index).group?.name : content.group, content.primary);
     if (groupName) kicker.append(el('span', 'entry-group', groupName));
     row.append(kicker);
     if (content.text) row.append(el('div', 'entry-text', content.primary));
@@ -217,13 +213,12 @@ function renderCurrent(actives) {
   });
 }
 
-function mediaGroup(entry) {
-  const group = groupAt(entry.index);
-  const name = group.group?.name || '';
-  if (!name) return '';
-  const stripped = name.replace(/^\s*\d+\s*[–—-]\s*/, '').trim();
-  if (entry.cue?.name && stripped.toLowerCase() === entry.cue.name.toLowerCase()) return '';
-  return name;
+function displayGroup(name, title) {
+  const value = String(name || '').trim();
+  if (!value) return '';
+  const stripped = value.replace(/^\s*\d+\s*[–—-]\s*/, '').trim();
+  if (title && stripped.toLowerCase() === String(title).trim().toLowerCase()) return '';
+  return value;
 }
 
 function vbState(entry) {
@@ -352,7 +347,8 @@ function renderNext(info, actives) {
             : { primary: graphicFields(target)[0] || target.name || 'Super', secondary: graphicFields(target)[1] || '' };
   const kicker = el('div', 'next-kicker');
   kicker.append(el('span', undefined, cueType(target)));
-  if (group.group?.name) kicker.append(el('span', 'muted', group.group.name));
+  const groupName = displayGroup(group.group?.name, content.primary);
+  if (groupName) kicker.append(el('span', 'muted', groupName));
   box.append(kicker, el('div', 'next-title', content.primary));
   if (content.secondary) box.append(el('div', 'next-subline', content.secondary));
 }
