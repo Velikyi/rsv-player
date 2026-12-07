@@ -229,7 +229,7 @@ function vbState(entry) {
     const item = currentEntry(session);
     const timer = sponsorTimer(session, item);
     if (!timer) return null;
-    return { label: `VB / STK · ${timer.live}`, value: timer.text, progress: timer.progress, detail: item?.name || entry.cue?.name || 'Sponsor wall', total: item?.durationMs ? fmt(item.durationMs) : '' };
+    return { label: `VB / STK · ${timer.live}`, value: timer.text, progress: timer.progress, detail: item?.name || entry.cue?.name || '', total: item?.durationMs ? fmt(item.durationMs) : '' };
   }
   return null;
 }
