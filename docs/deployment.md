@@ -44,8 +44,8 @@ npm run doctor
 framework, the configured HTTP port and the saved data schema. Fix every `FAIL`; `WARN`
 entries are usually just missing optional hardware.
 
-On macOS, `npm ci` also brands the project-local Electron.app with the **RSV Player**
-name and icon, so development builds show the correct Dock identity. A packaged `.app`
+On macOS, `npm ci` also prepares a project-local **RSV Player.app** with the correct
+name, icon and bundle ID, so development builds show the right Dock identity. A packaged `.app`
 would carry that in its own bundle instead.
 
 ## Move the project data
