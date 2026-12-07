@@ -207,7 +207,6 @@ function render() {
   const actives = allActive();
   const info = computeNext(actives);
   setText('showName', rundown?.name || 'No show selected');
-  setText('projectName', project?.name || '');
   updateProjectLogo();
   const live = actives.length > 0;
   document.querySelector('.board')?.classList.toggle('is-empty', !live);
