@@ -12,9 +12,14 @@ function editShowName(){if(showNameEdit||!lastState)return;showNameEdit={id:last
 showName.onclick=editShowName;
 showName.onkeydown=e=>{if(!showNameEdit){if(e.key==='Enter'||e.key===' '){e.preventDefault();editShowName();}return;}e.stopPropagation();if(e.key==='Enter'){e.preventDefault();showName.blur();}else if(e.key==='Escape'){e.preventDefault();showName.textContent=showNameEdit.name;showNameEdit=null;showName.contentEditable='false';showName.setAttribute('role','button');showName.blur();}};
 showName.onblur=async()=>{if(!showNameEdit)return;const edit=showNameEdit,name=showName.textContent.trim();showNameEdit=null;showName.contentEditable='false';showName.setAttribute('role','button');if(!name||name===edit.name){showName.textContent=edit.name;return;}showName.textContent=name;try{const response=await fetch('/api/command',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'rundown-rename',id:edit.id,projectId:edit.projectId,name})});if(!response.ok)throw Error((await response.json()).error);}catch(error){showName.textContent=edit.name;document.getElementById('workspaceMessage').textContent=error.message;}};
+function vbTime(ms){const total=Math.ceil(Math.max(0,ms)/1000);return `${Math.floor(total/60)}:${String(total%60).padStart(2,'0')}`;}
+function paintVb(){
+ const timer=document.getElementById('vbPanelTimer'),timeline=document.getElementById('vbTimeline'),fill=document.getElementById('vbTimelineFill'),elapsedNode=document.getElementById('vbElapsed'),durationNode=document.getElementById('vbDuration'),s=lastState?.mediaSession;
+ if(s?.mode==='video'&&s.durationMs){const duration=s.durationMs,elapsed=s.playing?Math.min(duration,Math.max(0,Date.now()-(s.startedAt||Date.now()))):0,remaining=Math.max(0,duration-elapsed);timer.hidden=false;timeline.hidden=false;timer.textContent=(s.playing?'':'CUE ')+vbTime(remaining);fill.style.width=(duration?elapsed/duration*100:0).toFixed(2)+'%';elapsedNode.textContent=vbTime(elapsed);durationNode.textContent=vbTime(duration);}else{timer.hidden=true;timeline.hidden=true;fill.style.width='0%';}
+}
 const workspaceEvents=new PlayerEvents();
 workspaceEvents.onmessage=e=>{
- const s=lastState=JSON.parse(e.data),p=s.projects.find(p=>p.id===s.projectId),r=p?.rundowns.find(r=>r.id===s.rundownId);
+ const s=lastState=JSON.parse(e.data);paintVb();const p=s.projects.find(p=>p.id===s.projectId),r=p?.rundowns.find(r=>r.id===s.rundownId);
  updateProjectLogo(p);
  paintOutputDevices();
  document.getElementById('workspaceProjectName').textContent=p?.name||'Project';document.getElementById('workspaceProjectLink').href=`projects.html?project=${encodeURIComponent(p?.id||'')}`;document.getElementById('workspaceProjectLink').setAttribute('aria-label',`Open project ${p?.name||''}`);if(!showNameEdit)showName.textContent=r?.name||'Show';
@@ -132,3 +137,5 @@ async function refreshOutputDevices(){
  paintOutputDevices();setTimeout(refreshOutputDevices,5000);
 }
 refreshOutputDevices();
+
+setInterval(paintVb,100);
