@@ -1,0 +1,420 @@
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const node = document.createElement(tag); if (cls) node.className = cls; if (text !== undefined) node.textContent = text; return node; };
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+const pad = value => String(value).padStart(2, '0');
+const PALETTE = ['#8194ff', '#6bd6ab', '#e7c667', '#d99cff', '#6cc8e8', '#ff9f7a'];
+
+let state = null;
+let project = null;
+let rundown = null;
+let cues = [];
+let cueById = new Map();
+let indexById = new Map();
+let timerPaints = [];
+let timelinePaint = null;
+
+function setText(id, text) { const node = $(id); if (node) node.textContent = text; }
+function fmt(ms) {
+  if (!Number.isFinite(ms)) return '—';
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  const hours = Math.floor(total / 3600), minutes = Math.floor((total % 3600) / 60), seconds = total % 60;
+  return hours ? `${hours}:${pad(minutes)}:${pad(seconds)}` : `${minutes}:${pad(seconds)}`;
+}
+function safeColor(value, fallback = PALETTE[0]) {
+  return /^#[0-9a-f]{3,8}$/i.test(String(value || '')) ? value : fallback;
+}
+function oneLine(value) { return String(value || '').replace(/\s+/g, ' ').trim(); }
+
+function applyState(next) {
+  if (!next) return;
+  state = next;
+  project = next.projects?.find(p => p.id === next.projectId) || project;
+  rundown = project?.rundowns?.find(r => r.id === next.rundownId) || null;
+  cues = next.rundown || [];
+  cueById = new Map(cues.map(c => [c.id, c]));
+  indexById = new Map(cues.map((c, i) => [c.id, i]));
+}
+
+function groupAt(index) {
+  if (!Number.isInteger(index) || index < 0 || index >= cues.length) return { group: null, groupIndex: -1, start: 0, end: 0 };
+  let start = index;
+  while (start >= 0 && cues[start].kind !== 'group') start--;
+  if (start < 0) return { group: null, groupIndex: -1, start: 0, end: index + 1 };
+  let end = start + 1;
+  while (end < cues.length && cues[end].kind !== 'group') end++;
+  return { group: cues[start], groupIndex: start, start: start + 1, end };
+}
+
+function firstPlayableAfter(index) {
+  for (let i = index + 1; i < cues.length; i++) {
+    const cue = cues[i];
+    if (cue.kind !== 'group' && !cue.floated) return cue;
+  }
+  return null;
+}
+function firstPlayable() { return firstPlayableAfter(-1); }
+
+function activeGfx() {
+  if (!state) return [];
+  const entries = [];
+  for (const [key, layer] of Object.entries(state.layers || {})) {
+    if (!layer || !(key.startsWith('1:') || layer.channel === 1)) continue;
+    const cue = cueById.get(layer.id) || layer;
+    entries.push({ type: 'gfx', layer, cue, index: indexById.get(layer.id) ?? -1, layerNumber: Number(key.split(':')[1]) || 0 });
+  }
+  entries.sort((a, b) => b.index - a.index || b.layerNumber - a.layerNumber);
+  return entries;
+}
+
+function mediaEntry() {
+  const session = state?.mediaSession;
+  if (!session || session.mode === 'empty') return null;
+  return { type: 'media', session, cue: cueById.get(session.cueId) || null, index: indexById.get(session.cueId) ?? -1 };
+}
+function allActive() {
+  const entries = activeGfx();
+  const media = mediaEntry();
+  if (media) entries.push(media);
+  entries.sort((a, b) => b.index - a.index || (a.type === 'media' ? -1 : 1));
+  return entries;
+}
+
+function assetName(session, assetId) { return session?.media?.[assetId]?.name || ''; }
+function currentEntry(session) {
+  if (!session) return null;
+  if (session.looping) return session.loop?.[session.loopIndex % session.loop.length] || null;
+  return session.entries?.[session.step] || null;
+}
+
+function graphicFields(cue) {
+  return ['line1', 'line2', 'text', 'title', 'name', 'leftText', 'rightText']
+    .map(key => oneLine(cue.data?.[key])).filter(Boolean);
+}
+function lyricSlide(cue, layer) {
+  const slides = layer?.slides || cue?.slides || [];
+  const index = layer?.slideIndex ?? cue?.slideIndex ?? 0;
+  return { slides, index, text: slides[index]?.text || '' };
+}
+
+function cueType(cue) {
+  if (!cue) return '—';
+  if (cue.kind === 'lyrics') return 'SANGTEKST';
+  if (cue.kind === 'video') return 'VIDEO';
+  if (cue.kind === 'sponsor') return 'SPONSOR';
+  if (cue.kind === 'image') return 'STK';
+  if (cue.kind === 'empty') return 'CLEAR';
+  return 'SUPER';
+}
+function shortType(cue) {
+  if (!cue) return '—';
+  if (cue.kind === 'lyrics') return 'SANG';
+  if (cue.kind === 'video') return 'VIDEO';
+  if (cue.kind === 'sponsor' || cue.kind === 'image') return 'STK';
+  if (cue.kind === 'empty') return 'CLEAR';
+  return 'SUPER';
+}
+
+function mediaContent(entry) {
+  const session = entry.session, cue = entry.cue;
+  if (session.mode === 'video') {
+    const asset = assetName(session, session.assetId);
+    return { type: 'VIDEO', detail: cue?.name || asset || 'Video', secondary: asset && asset !== cue?.name ? asset : '', accent: safeColor(cue?.colour, '#e7c667') };
+  }
+  if (session.kind === 'sponsor' || ['full', 'slides', 'logo'].includes(session.mode)) {
+    const entryNow = currentEntry(session);
+    const mode = session.mode === 'logo' ? 'Sponsor logo' : session.mode === 'slides' ? 'Sponsor slides' : 'Full sponsor wall';
+    return { type: 'SPONSOR', detail: cue?.name || entryNow?.name || 'Sponsor wall', secondary: entryNow?.name && entryNow.name !== cue?.name ? entryNow.name : mode, accent: '#8fa5ff' };
+  }
+  if (session.mode === 'image') {
+    const asset = assetName(session, session.assetId);
+    return { type: 'STK', detail: cue?.name || asset || 'Still image', secondary: asset && asset !== cue?.name ? asset : '', accent: safeColor(cue?.colour, '#e7c667') };
+  }
+  return { type: 'MEDIA', detail: cue?.name || '', secondary: '', accent: safeColor(cue?.colour, '#e7c667') };
+}
+
+function gfxContent(entry) {
+  const cue = entry.cue, group = groupAt(entry.index);
+  if (cue?.kind === 'lyrics') {
+    const slide = lyricSlide(cue, entry.layer);
+    return { type: 'SANGTEKST', group: group.group?.name || '', primary: slide.text || '(blank slide)', secondary: '', text: true, accent: safeColor(cue.colour, '#8194ff') };
+  }
+  const fields = graphicFields(cue);
+  return { type: 'SUPER', group: group.group?.name || '', primary: fields[0] || cue?.name || 'Super', secondary: fields[1] || '', text: false, accent: safeColor(cue?.colour || group.group?.colour, '#8194ff') };
+}
+
+function currentContent(entry) {
+  if (entry.type === 'media') {
+    const content = mediaContent(entry);
+    const group = groupAt(entry.index);
+    return { type: content.type, group: group.group?.name || '', primary: content.detail || entry.cue?.name || content.type, secondary: content.secondary || '', text: false, accent: content.accent };
+  }
+  return gfxContent(entry);
+}
+
+function computeNext(actives) {
+  const primary = actives[0] || null;
+  const parked = cueById.get(state.selectedId) || null;
+  let target = null;
+  if (primary) target = firstPlayableAfter(primary.index);
+  else if (parked && parked.kind !== 'group' && !parked.floated) target = parked;
+  else target = firstPlayable();
+  const nextSlide = primary?.cue?.kind === 'lyrics' ? nextSlideOf(primary) : null;
+  return { primary, target, nextSlide };
+}
+function nextSlideOf(entry) {
+  const cue = entry.cue;
+  if (!cue || cue.kind !== 'lyrics') return null;
+  const slide = lyricSlide(cue, entry.layer);
+  const next = slide.slides[slide.index + 1];
+  return next ? { index: slide.index + 1, total: slide.slides.length, text: next.text || '' } : null;
+}
+
+function render() {
+  if (!state) return;
+  timerPaints = [];
+  timelinePaint = null;
+  const actives = allActive();
+  const info = computeNext(actives);
+  setText('showName', rundown?.name || 'No show selected');
+  setText('projectName', project?.name || '');
+  const live = actives.length > 0;
+  const badge = $('onAirState');
+  if (badge) badge.dataset.live = String(live);
+  setText('onAirText', live ? 'ON AIR' : 'OFF AIR');
+  renderCurrent(actives);
+  renderVbTimer(actives);
+  renderTimeline(actives, info);
+  renderNext(info, actives);
+  paintTimers();
+}
+
+function renderCurrent(actives) {
+  const list = $('currentList');
+  list.replaceChildren();
+  list.classList.toggle('many', actives.length > 1);
+  if (!actives.length) {
+    const entry = el('div', 'current-entry');
+    entry.style.setProperty('--cue-accent', '#65758d');
+    entry.append(el('div', 'entry-kicker', 'CLEAR'), el('div', 'entry-line entry-clear', 'CLEAR'), el('div', 'entry-empty', 'Nothing on air'));
+    list.append(entry);
+    return;
+  }
+  actives.forEach(entry => {
+    const content = currentContent(entry);
+    const row = el('article', 'current-entry');
+    row.style.setProperty('--cue-accent', content.accent);
+    const kicker = el('div', 'entry-kicker');
+    kicker.append(el('span', 'entry-type', content.type));
+    const groupName = entry.type === 'media' ? mediaGroup(entry) : content.group;
+    if (groupName) kicker.append(el('span', 'entry-group', groupName));
+    row.append(kicker);
+    if (content.text) row.append(el('div', 'entry-text', content.primary));
+    else {
+      row.append(el('div', 'entry-line', content.primary));
+      if (content.secondary) row.append(el('div', 'entry-subline', content.secondary));
+    }
+    list.append(row);
+  });
+}
+
+function mediaGroup(entry) {
+  const group = groupAt(entry.index);
+  const name = group.group?.name || '';
+  if (!name) return '';
+  const stripped = name.replace(/^\s*\d+\s*[–—-]\s*/, '').trim();
+  if (entry.cue?.name && stripped.toLowerCase() === entry.cue.name.toLowerCase()) return '';
+  return name;
+}
+
+function vbState(entry) {
+  if (!entry) return null;
+  const session = entry.session;
+  if (session.mode === 'video') {
+    const timer = videoTimer(session);
+    return { label: `VB VIDEO · ${timer.live}`, value: timer.text, progress: timer.progress, detail: assetName(session, session.assetId) || entry.cue?.name || 'Video', total: fmt(session.durationMs || 0) };
+  }
+  if (session.kind === 'sponsor' || ['full', 'slides', 'logo'].includes(session.mode)) {
+    const item = currentEntry(session);
+    const timer = sponsorTimer(session, item);
+    if (!timer) return null;
+    return { label: `VB / STK · ${timer.live}`, value: timer.text, progress: timer.progress, detail: item?.name || entry.cue?.name || 'Sponsor wall', total: item?.durationMs ? fmt(item.durationMs) : '' };
+  }
+  return null;
+}
+
+function renderVbTimer(actives) {
+  const media = actives.find(entry => entry.type === 'media') || mediaEntry();
+  const vb = vbState(media);
+  const node = $('vbTimer');
+  if (!vb) { node.hidden = true; return; }
+  node.hidden = false;
+  setText('vbTimerLabel', vb.label);
+  setText('vbTimerValue', vb.value);
+  timerPaints.push(() => {
+    const value = vbState(media);
+    if (!value) return;
+    setText('vbTimerLabel', value.label);
+    setText('vbTimerValue', value.value);
+  });
+}
+
+function renderTimeline(actives, info) {
+  const track = $('timelineTrack');
+  track.replaceChildren();
+  track.className = 'timeline-track';
+  setText('timelineCaption', '');
+  const primary = actives[0] || null;
+  if (primary?.type === 'media') {
+    const vb = vbState(primary);
+    if (vb) {
+      track.className = 'timeline-progress';
+      const fill = el('i', 'timeline-progress-fill');
+      const labels = el('div', 'timeline-progress-label');
+      const left = el('span', undefined, `${vb.label} · ${oneLine(vb.detail)}`);
+      const right = el('span', undefined, vb.total);
+      labels.append(left, right);
+      track.append(fill, labels);
+      const paint = () => {
+        const value = vbState(primary);
+        if (!value) return;
+        fill.style.width = `${clamp(value.progress ?? 0, 0, 1) * 100}%`;
+        left.textContent = `${value.label} · ${oneLine(value.detail)}`;
+        right.textContent = value.total;
+      };
+      timelinePaint = paint;
+      paint();
+      return;
+    }
+  }
+
+  const focus = primary || (info.target ? { cue: info.target, index: indexById.get(info.target.id) ?? -1 } : null);
+  if (!focus) return;
+  const cue = focus.cue;
+  if (cue?.kind === 'lyrics') {
+    const gfx = primary?.type === 'gfx' ? primary : { cue, layer: cue };
+    const slide = lyricSlide(cue, gfx.layer);
+    const color = safeColor(cue.colour, PALETTE[0]);
+    slide.slides.forEach((_, index) => {
+      const block = el('div', 'timeline-block', String(index + 1));
+      block.style.setProperty('--block-color', color);
+      if (!primary) {
+        if (index === slide.index) block.classList.add('is-next');
+      } else if (index < slide.index) block.classList.add('is-past');
+      else if (index === slide.index) block.classList.add('is-current');
+      else if (index === slide.index + 1) block.classList.add('is-next');
+      track.append(block);
+    });
+    setText('timelineCaption', `SLIDE ${slide.index + 1} / ${slide.slides.length || '?'} · ${cue.name || ''}`);
+    return;
+  }
+
+  const group = groupAt(focus.index);
+  const groupCues = cues.slice(group.start, group.end).filter(item => item.kind !== 'group');
+  const focusIndex = focus.index;
+  const position = groupCues.findIndex(item => item.id === cue.id) + 1;
+  groupCues.forEach(item => {
+    const itemIndex = indexById.get(item.id) ?? -1;
+    const block = el('div', 'timeline-block', groupCues.length <= 10 ? timelineLabel(item) : shortType(item));
+    block.style.setProperty('--block-color', safeColor(item.colour || group.group?.colour, PALETTE[0]));
+    if (itemIndex < focusIndex) block.classList.add('is-past');
+    else if (itemIndex === focusIndex) block.classList.add(primary ? 'is-current' : 'is-next');
+    else if (itemIndex === focusIndex + 1) block.classList.add('is-next');
+    track.append(block);
+  });
+  if (!groupCues.length) track.append(el('div', 'timeline-block is-current', cueType(cue)));
+  setText('timelineCaption', `${position ? `CUE ${position} / ${groupCues.length}` : ''}${group.group ? ` · ${group.group.name}` : ''}`);
+}
+
+function renderNext(info, actives) {
+  const box = $('nextContent');
+  box.replaceChildren();
+  if (info.nextSlide) {
+    box.append(el('div', 'next-kicker', `SANGTEKST · NEXT SLIDE ${info.nextSlide.index + 1} / ${info.nextSlide.total}`));
+    box.append(el('div', 'next-title', info.nextSlide.text || '(blank slide)'));
+    return;
+  }
+  const target = info.target;
+  if (!target) {
+    box.append(el('div', 'next-empty', 'END OF RUNDOWN'));
+    return;
+  }
+  const group = groupAt(indexById.get(target.id) ?? -1);
+  const content = target.kind === 'lyrics'
+    ? { primary: target.name || 'Song', secondary: firstSlideText(target) }
+    : target.kind === 'video'
+      ? { primary: target.name || 'Video', secondary: assetName(state.mediaSession, target.assetId) }
+      : target.kind === 'image'
+        ? { primary: assetName(state.mediaSession, target.assetId) || target.name || 'Still image', secondary: target.name || '' }
+        : target.kind === 'sponsor'
+          ? { primary: target.name || 'Sponsor', secondary: target.sponsorMode === 'logo' ? 'Logo' : target.sponsorMode === 'slides' ? 'Slides' : 'Full sponsor wall' }
+          : target.kind === 'empty'
+            ? { primary: target.name || 'Clear', secondary: '' }
+            : { primary: graphicFields(target)[0] || target.name || 'Super', secondary: graphicFields(target)[1] || '' };
+  const kicker = el('div', 'next-kicker');
+  kicker.append(el('span', undefined, cueType(target)));
+  if (group.group?.name) kicker.append(el('span', 'muted', group.group.name));
+  box.append(kicker, el('div', 'next-title', content.primary));
+  if (content.secondary) box.append(el('div', 'next-subline', content.secondary));
+}
+
+function firstSlideText(cue) {
+  return oneLine(cue?.slides?.[0]?.text);
+}
+
+function timelineLabel(cue) {
+  if (!cue) return '';
+  if (cue.kind === 'lyrics') return cue.name || 'Sang';
+  if (cue.kind === 'video') return cue.name || 'Video';
+  if (cue.kind === 'sponsor') return cue.name || 'Sponsor';
+  if (cue.kind === 'image') return cue.name || 'STK';
+  if (cue.kind === 'empty') return 'CLEAR';
+  return graphicFields(cue)[0] || cue.name || 'Super';
+}
+
+function videoTimer(session) {
+  const duration = session.durationMs || 0;
+  const now = Date.now();
+  if (session.fading) {
+    const left = Math.max(0, 2000 - (now - (session.fadeStartedAt || now)));
+    return { text: fmt(left), live: 'FADE', progress: 1 - left / 2000 };
+  }
+  if (session.playing) {
+    const played = Math.max(0, now - (session.startedAt || now));
+    return { text: fmt(Math.max(0, duration - played)), live: 'PLAYING', progress: duration ? clamp(played / duration, 0, 1) : 0 };
+  }
+  if (session.cued) return { text: fmt(duration), live: 'CUED', progress: 0 };
+  return { text: 'VIDEO', live: '', progress: 0 };
+}
+function sponsorTimer(session, entry) {
+  if (!entry) return null;
+  const played = Math.max(0, Date.now() - (session.stepAt || Date.now()));
+  if (!entry.durationMs) return { text: 'HOLD', live: entry.type === 'video' ? 'VIDEO' : 'SLIDE', progress: 0 };
+  return { text: fmt(Math.max(0, entry.durationMs - played)), live: entry.type === 'video' ? 'VIDEO' : entry.type === 'settle' ? 'SETTLE' : 'SLIDE', progress: clamp(played / entry.durationMs, 0, 1) };
+}
+
+function paintTimers() {
+  for (const paint of timerPaints) paint();
+  timelinePaint?.();
+}
+
+function setConnection(value) {
+  const node = $('connection');
+  if (node) node.dataset.state = value;
+  setText('connectionText', value === 'online' ? 'LIVE' : value === 'offline' ? 'RECONNECTING' : 'CONNECTING');
+}
+
+function boot() {
+  fetch('/api/state', { cache: 'no-store' }).then(response => response.json()).then(next => { applyState(next); setConnection('online'); render(); }).catch(() => {});
+  const events = new PlayerEvents();
+  events.onmessage = event => {
+    try {
+      applyState(JSON.parse(event.data));
+      setConnection('online');
+      render();
+    } catch (error) { console.error(error); }
+  };
+  events.onerror = () => setConnection('offline');
+  setInterval(paintTimers, 120);
+}
+
+boot();

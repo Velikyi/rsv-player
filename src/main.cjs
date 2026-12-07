@@ -64,7 +64,7 @@ function restartApp() {
 }
 app.commandLine.appendSwitch('force-device-scale-factor', '1');
 app.commandLine.appendSwitch('autoplay-policy','no-user-gesture-required');
-let server, base, tray, quitting = false, hardwarePoll, controllerWindow, powerBlock;
+let server, base, tray, quitting = false, hardwarePoll, controllerWindow, monitorWindow, powerBlock;
 if (!app.requestSingleInstanceLock()) app.quit();
 function controller() {
   if(controllerWindow&&!controllerWindow.isDestroyed()){
@@ -78,6 +78,20 @@ function controller() {
   window.on('closed',()=>{if(controllerWindow===window)controllerWindow=null;});
   window.webContents.setWindowOpenHandler(()=>({action:'deny'}));
   window.webContents.on('render-process-gone',()=>{if(!quitting)window.reload();});
+}
+
+function confidenceMonitor() {
+  if (monitorWindow && !monitorWindow.isDestroyed()) {
+    if (monitorWindow.isMinimized()) monitorWindow.restore();
+    monitorWindow.show(); monitorWindow.focus(); app.focus({ steal: true }); return monitorWindow;
+  }
+  const window = monitorWindow = new BrowserWindow({ show: false, width: 1600, height: 900, minWidth: 1000, minHeight: 600, backgroundColor: '#070b11', title: 'RSV Player — Confidence monitor', webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true } });
+  window.once('ready-to-show', () => { if (!quitting) { window.show(); window.focus(); } });
+  window.loadURL(`${base}/monitor.html`);
+  window.on('closed', () => { if (monitorWindow === window) monitorWindow = null; });
+  window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  window.webContents.on('render-process-gone', () => { if (!quitting) window.reload(); });
+  return window;
 }
 
 const programWindows=new Map();
@@ -105,13 +119,14 @@ app.whenReady().then(() => {
     base = `http://127.0.0.1:${server.address().port}`;
     hardware.configure(server.playoutState.channels, base).catch(error => { hardware.status.startup = { status: 'error', error: error.message }; });
     hardwarePoll = setInterval(() => hardware.reconnect().catch(console.error), 5000);
-    Menu.setApplicationMenu(Menu.buildFromTemplate([{ label: 'RSV Player', submenu: [{ role: 'about' }, { type: 'separator' }, { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' }, { type: 'separator' }, { role: 'quit' }] }, { label: 'Output', submenu: [{ label: 'Graphics program', click: () => output(1) },{label:'VB / STK program',click:()=>output(2)}] }, { label: 'Help', submenu: [{ label: 'Check for updates…', click: () => checkForUpdates() }] }, { role: 'viewMenu' }]));
+    Menu.setApplicationMenu(Menu.buildFromTemplate([{ label: 'RSV Player', submenu: [{ role: 'about' }, { type: 'separator' }, { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' }, { type: 'separator' }, { role: 'quit' }] }, { label: 'Output', submenu: [{ label: 'Graphics program', click: () => output(1) },{label:'VB / STK program',click:()=>output(2)},{type:'separator'},{label:'Confidence monitor',accelerator:'CommandOrControl+Shift+M',click:()=>confidenceMonitor()}] }, { label: 'Help', submenu: [{ label: 'Check for updates…', click: () => checkForUpdates() }] }, { role: 'viewMenu' }]));
     const icon=nativeImage.createFromPath(path.resolve(__dirname,'../assets/menu-barTemplate.png'));
     icon.setTemplateImage(true);
     tray=new Tray(icon);tray.setToolTip('RSV Player');
     tray.setContextMenu(Menu.buildFromTemplate([
       {label:'Show app',click:controller},
       {label:'Open in browser',click:()=>shell.openExternal(`${base}/rundown.html`)},
+      {label:'Confidence monitor',click:confidenceMonitor},
       {type:'separator'},
       {label:'Graphics program',click:()=>output(1)},
       {label:'VB / STK program',click:()=>output(2)},

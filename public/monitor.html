@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RSV Player — Confidence monitor</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="monitor.css">
+</head>
+<body>
+<header class="topline">
+  <div class="brand">
+    <img class="brand-logo" src="/assets/rsv-logo.png" alt="RSV Player">
+    <span class="show-name" id="showName">—</span>
+    <span class="project-name" id="projectName"></span>
+  </div>
+  <div class="status">
+    <span class="connection" id="connection" data-state="connecting"><i></i><span id="connectionText">CONNECTING</span></span>
+    <span class="on-air-state" id="onAirState" data-live="false"><i></i><span id="onAirText">OFF AIR</span></span>
+  </div>
+</header>
+<main class="board">
+  <section class="current">
+    <div class="section-label">NOW</div>
+    <div id="currentList" class="current-list"></div>
+    <div id="vbTimer" class="vb-timer" hidden>
+      <div class="vb-timer-copy">
+        <div class="vb-timer-label" id="vbTimerLabel">VB / STK</div>
+        <div class="vb-timer-value" id="vbTimerValue">0:00</div>
+      </div>
+    </div>
+  </section>
+  <section class="timeline">
+    <div class="timeline-head">
+      <span class="section-label">TIMELINE</span>
+      <span class="timeline-caption" id="timelineCaption"></span>
+    </div>
+    <div id="timelineTrack" class="timeline-track"></div>
+  </section>
+  <section class="next">
+    <div class="section-label">NEXT</div>
+    <div id="nextContent" class="next-content"></div>
+  </section>
+</main>
+<script src="/events.js"></script>
+<script src="monitor.js"></script>
+</body>
+</html>
