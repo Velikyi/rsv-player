@@ -42,10 +42,10 @@ api.htmlPlayerManualReady=true;
 api.play=async()=>{live=true;const token=++generation;cancel();root.querySelectorAll('.stop-dust').forEach(n=>n.remove());graphic.style.maskImage='none';$('flare').style.visibility='';graphic.style.opacity='0';await document.fonts.ready;if(token!==generation||!live)return;fit();graphic.style.opacity='1';backdrop.style.opacity='1';
  animate(graphic,[{opacity:0},{opacity:1}],{duration:280});
  const width=copy.offsetWidth;
- // Intro timing. Original speed: 896ms orbit, text reveal 1261–2762ms, ready 3250ms.
- // Shortened only the opening orbit/pre-roll; the 1904ms flight and ~1500ms reveal speed are unchanged.
- const intro={orbit:500,revealStart:865,revealSpan:1501,revealTail:488};
- const duration=intro.orbit+1904;
+ // Intro timing. Original speed: 896ms orbit, 1904ms flight, text reveal 1261–2762ms, ready 3250ms.
+ // Faster opening and reveal: the flight and text sweep are both ~21% quicker, kept in sync.
+ const intro={orbit:500,flight:1500,revealStart:780,revealSpan:1180,revealTail:488};
+ const duration=intro.orbit+intro.flight;
  const revealTotal=intro.revealStart+intro.revealSpan+intro.revealTail;
  const oldReveal={start:1261,end:2762,duration:3250};
  const orbit=intro.orbit/duration;
