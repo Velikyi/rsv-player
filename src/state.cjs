@@ -274,4 +274,4 @@ function command(state,input){
  finally{if(isSponsor)rundown.cues=graphics;Object.assign(state,previous);sync(state);}
  return state;
 }
-module.exports={initial,command,restore,persisted};
+module.exports={initial,command,restore,persisted,sync};

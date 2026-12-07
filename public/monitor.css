@@ -97,3 +97,8 @@ body{
  .vb-timer{margin-top:16px;padding-left:18px}
  .next{min-height:0}
 }
+
+.fullscreen-button{margin-left:auto;width:38px;height:38px;flex:none;display:grid;place-items:center;padding:0;border:1px solid #2a3749;border-radius:6px;background:#0f1722;color:#9fb0c8;cursor:pointer}
+.fullscreen-button:hover{background:#172233;border-color:#435570;color:#e3ebf8}
+.fullscreen-button:focus-visible{outline:2px solid #8194ff;outline-offset:2px}
+.fullscreen-button svg{width:20px;height:20px;display:block}

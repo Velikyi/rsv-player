@@ -13,7 +13,11 @@ class Hardware {
       if(!(buffer instanceof ArrayBuffer)||buffer.byteLength>65536)return;
       const item=[...this.outputs.values()].find(item=>item.window.webContents.id===event.sender.id);
       const pipe=item?.child?.stdio[3];
-      if(pipe?.writable&&pipe.writableLength<65536)pipe.write(Buffer.from(buffer));
+      if(!pipe?.writable)return;
+      const status=this.status[2]||(this.status[2]={});
+      const audio=status.audio||(status.audio={written:0,dropped:0,bytes:0,lastAt:null,lastDropAt:null});
+      if(pipe.writableLength<65536){pipe.write(Buffer.from(buffer));audio.written++;audio.bytes+=buffer.byteLength;audio.lastAt=Date.now();}
+      else{audio.dropped++;audio.lastDropAt=Date.now();}
     });
     ipcMain.on('html-player-meter',(event,peak)=>{
       if(!this.ownsAudioRenderer(event.sender.id)||!Array.isArray(peak)||peak.length!==2||peak.some(p=>typeof p!=='number'||!Number.isFinite(p)||p<0))return;

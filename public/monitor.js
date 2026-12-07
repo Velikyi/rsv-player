@@ -122,8 +122,7 @@ function mediaContent(entry) {
   }
   if (session.kind === 'sponsor' || ['full', 'slides', 'logo'].includes(session.mode)) {
     const entryNow = currentEntry(session);
-    const mode = session.mode === 'logo' ? 'Sponsor logo' : session.mode === 'slides' ? 'Sponsor slides' : 'Full sponsor wall';
-    return { type: 'SPONSOR', detail: cue?.name || entryNow?.name || 'Sponsor wall', secondary: entryNow?.name && entryNow.name !== cue?.name ? entryNow.name : mode, accent: '#8fa5ff' };
+    return { type: 'SPONSOR', detail: cue?.name || entryNow?.name || '', secondary: entryNow?.name && entryNow.name !== cue?.name ? entryNow.name : '', accent: '#8fa5ff' };
   }
   if (session.mode === 'image') {
     const asset = assetName(session, session.assetId);
@@ -340,7 +339,7 @@ function renderNext(info, actives) {
       : target.kind === 'image'
         ? { primary: assetName(state.mediaSession, target.assetId) || target.name || 'Still image', secondary: target.name || '' }
         : target.kind === 'sponsor'
-          ? { primary: target.name || 'Sponsor', secondary: target.sponsorMode === 'logo' ? 'Logo' : target.sponsorMode === 'slides' ? 'Slides' : 'Full sponsor wall' }
+          ? { primary: target.name || 'Sponsor', secondary: '' }
           : target.kind === 'empty'
             ? { primary: target.name || 'Clear', secondary: '' }
             : { primary: graphicFields(target)[0] || target.name || 'Super', secondary: graphicFields(target)[1] || '' };
@@ -393,6 +392,19 @@ function paintTimers() {
 }
 
 function boot() {
+  const fullscreen = document.getElementById('fullscreen');
+  const syncFullscreen = () => {
+    const active = Boolean(document.fullscreenElement);
+    fullscreen?.setAttribute('aria-pressed', String(active));
+    fullscreen?.setAttribute('aria-label', active ? 'Exit fullscreen' : 'Enter fullscreen');
+    if (fullscreen) fullscreen.title = active ? 'Exit fullscreen' : 'Enter fullscreen';
+  };
+  fullscreen?.addEventListener('click', async () => {
+    try { if (document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen(); }
+    catch (error) { console.error(error); }
+  });
+  document.addEventListener('fullscreenchange', syncFullscreen);
+  syncFullscreen();
   fetch('/api/state', { cache: 'no-store' }).then(response => response.json()).then(next => { applyState(next); render(); }).catch(() => {});
   const events = new PlayerEvents();
   events.onmessage = event => {

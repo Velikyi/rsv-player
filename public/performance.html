@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RSV Player — Performance</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="performance.css">
+</head>
+<body>
+<header><div><span class="app-lockup"><img src="/assets/rsv-logo.png" alt="RSV Player"></span><small>APP PERFORMANCE</small></div><nav><a href="rundown.html">← Rundown</a></nav></header>
+<main class="performance-page">
+  <div class="performance-title"><h1>Performance</h1><p class="hint" id="updated">Collecting app metrics…</p></div>
+  <section class="perf-grid">
+    <article class="perf-card" id="cpuCard"><h2>CPU</h2><div class="perf-big" id="cpuBig">—</div><p class="perf-detail" id="cpuDetail"></p><div class="perf-bar"><i id="cpuBar"></i></div></article>
+    <article class="perf-card" id="gpuCard"><h2>GPU</h2><div class="perf-big" id="gpuBig">—</div><p class="perf-detail" id="gpuDetail"></p><div class="perf-bar"><i id="gpuBar"></i></div></article>
+    <article class="perf-card" id="ramCard"><h2>RAM</h2><div class="perf-big" id="ramBig">—</div><p class="perf-detail" id="ramDetail"></p><div class="perf-bar"><i id="ramBar"></i></div></article>
+    <article class="perf-card" id="signalCard"><h2>SIGNAL</h2><div class="perf-big" id="signalBig">—</div><p class="perf-detail" id="signalDetail"></p><div class="perf-bar"><i id="signalBar"></i></div></article>
+  </section>
+  <section class="panel"><div class="panelhead"><h2>App processes</h2><span class="hint" id="processSummary"></span></div><div id="processes"></div></section>
+  <section class="panel"><div class="panelhead"><h2>Outputs</h2><span class="hint" id="outputSummary"></span></div><div id="outputs"></div></section>
+  <section class="panel"><div class="panelhead"><h2>Audio & server</h2><span class="hint" id="audioSummary"></span></div><div id="audioServer" class="perf-facts"></div></section>
+  <section class="panel"><div class="panelhead"><h2>GPU features</h2></div><div id="gpuFeatures" class="perf-facts"></div></section>
+</main>
+<script src="performance.js"></script>
+</body>
+</html>

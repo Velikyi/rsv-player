@@ -67,7 +67,8 @@ app.commandLine.appendSwitch('autoplay-policy','no-user-gesture-required');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
-let server, base, tray, quitting = false, hardwarePoll, controllerWindow, monitorWindow, powerBlock;
+let server, base, tray, quitting = false, hardwarePoll, controllerWindow, monitorWindow, performanceWindow, powerBlock;
+let perfPrevious = null, perfCache = null;
 if (!app.requestSingleInstanceLock()) app.quit();
 function controller() {
   if(controllerWindow&&!controllerWindow.isDestroyed()){
@@ -79,7 +80,14 @@ function controller() {
   window.loadURL(`${base}/rundown.html`);
   window.on('close',event=>{if(!quitting){event.preventDefault();window.hide();}});
   window.on('closed',()=>{if(controllerWindow===window)controllerWindow=null;});
-  window.webContents.setWindowOpenHandler(()=>({action:'deny'}));
+  window.webContents.setWindowOpenHandler(({url})=>{
+    try{
+      const pathname=new URL(url).pathname;
+      if(pathname==='/monitor.html'){ confidenceMonitor(); return {action:'deny'}; }
+      if(pathname==='/performance.html'){ performanceMonitor(); return {action:'deny'}; }
+    }catch{}
+    return {action:'deny'};
+  });
   window.webContents.on('render-process-gone',()=>{if(!quitting)window.reload();});
 }
 
@@ -92,6 +100,59 @@ function confidenceMonitor() {
   window.once('ready-to-show', () => { if (!quitting) { window.show(); window.focus(); } });
   window.loadURL(`${base}/monitor.html`);
   window.on('closed', () => { if (monitorWindow === window) monitorWindow = null; });
+  window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  window.webContents.on('render-process-gone', () => { if (!quitting) window.reload(); });
+  return window;
+}
+
+function performanceSnapshot() {
+  const now = process.hrtime.bigint();
+  const metrics = app.getAppMetrics();
+  const elapsed = perfPrevious ? Number(now - perfPrevious.at) / 1e9 : 0;
+  const processes = metrics.map(metric => {
+    const cumulative = metric.cpu?.cumulativeCPUUsage || 0;
+    const previous = perfPrevious?.cpu.get(metric.pid);
+    const cores = previous != null && elapsed > 0 ? Math.max(0, (cumulative - previous) / elapsed) : 0;
+    return {
+      pid: metric.pid, type: metric.type, name: metric.name || metric.type, sandboxed: Boolean(metric.sandboxed),
+      memoryMB: +(metric.memory.workingSetSize / 1024).toFixed(1), peakMemoryMB: +(metric.memory.peakWorkingSetSize / 1024).toFixed(1),
+      cpuCores: +cores.toFixed(2), cpuPercent: Math.round(cores * 100), idleWakeups: metric.cpu?.idleWakeupsPerSecond || 0
+    };
+  });
+  perfPrevious = { at: now, cpu: new Map(metrics.map(metric => [metric.pid, metric.cpu?.cumulativeCPUUsage || 0])) };
+  const windows = [];
+  const addWindow = (label, win) => {
+    if (!win || win.isDestroyed()) return;
+    const contents = win.webContents;
+    windows.push({ label, pid: contents.getOSProcessId(), title: win.getTitle(), visible: win.isVisible(), focused: win.isFocused(), minimized: win.isMinimized(), offscreen: typeof contents.isOffscreen === 'function' ? contents.isOffscreen() : false });
+  };
+  addWindow('Controller', controllerWindow);
+  addWindow('Confidence monitor', monitorWindow);
+  addWindow('Performance monitor', performanceWindow);
+  for (const [id, win] of programWindows) addWindow(`Program ${id}`, win);
+  for (const [id, item] of hardware.outputs) addWindow(`SDI ${id}`, item.window);
+  if (hardware.monitorHost) addWindow('Audio host', hardware.monitorHost.window);
+  for (const item of processes) item.windows = windows.filter(window => window.pid === item.pid).map(window => window.label);
+  const totalCpuCores = +processes.reduce((sum, item) => sum + item.cpuCores, 0).toFixed(2);
+  const totalMemoryMB = +processes.reduce((sum, item) => sum + item.memoryMB, 0).toFixed(1);
+  perfCache = {
+    ts: Date.now(), processes, windows, totalCpuCores, totalMemoryMB,
+    busiest: processes.slice().sort((a, b) => b.cpuPercent - a.cpuPercent)[0] || null,
+    gpuProcess: processes.find(item => item.type === 'GPU') || null,
+    gpuFeatures: app.getGPUFeatureStatus()
+  };
+  return perfCache;
+}
+
+function performanceMonitor() {
+  if (performanceWindow && !performanceWindow.isDestroyed()) {
+    if (performanceWindow.isMinimized()) performanceWindow.restore();
+    performanceWindow.show(); performanceWindow.focus(); app.focus({ steal: true }); return performanceWindow;
+  }
+  const window = performanceWindow = new BrowserWindow({ show: false, width: 1200, height: 820, minWidth: 900, minHeight: 600, backgroundColor: '#0b1119', title: 'RSV Player — Performance', webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, backgroundThrottling: false } });
+  window.once('ready-to-show', () => { if (!quitting) { window.show(); window.focus(); } });
+  window.loadURL(`${base}/performance.html`);
+  window.on('closed', () => { if (performanceWindow === window) performanceWindow = null; });
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.on('render-process-gone', () => { if (!quitting) window.reload(); });
   return window;
@@ -117,12 +178,14 @@ app.whenReady().then(() => {
   if(process.platform==='darwin'){app.setActivationPolicy('regular');app.dock.show();const dockIcon=nativeImage.createFromPath(path.resolve(__dirname,'../assets/app-icon.png'));if(!dockIcon.isEmpty())app.dock.setIcon(dockIcon);}
   powerBlock = powerSaveBlocker.start('prevent-app-suspension');
   const port = readSettings(settingsFile).port;
-  server = createServer({ storage: path.join(app.getPath('userData'), 'project.json'), hardware, settingsFile, actions: { installUpdate: beginInstall, restart: restartApp } });
+  server = createServer({ storage: path.join(app.getPath('userData'), 'project.json'), hardware, settingsFile, actions: { installUpdate: beginInstall, restart: restartApp, performance: () => perfCache || performanceSnapshot() } });
   server.on('error', error => { dialog.showErrorBox('RSV Player', `Cannot use port ${port}: ${error.message}`); if (!quitting) app.quit(); });
   server.listen(port, '127.0.0.1', () => {
     base = `http://127.0.0.1:${server.address().port}`;
     hardware.configure(server.playoutState.channels, base).catch(error => { hardware.status.startup = { status: 'error', error: error.message }; });
     hardwarePoll = setInterval(() => hardware.reconnect().catch(console.error), 5000);
+    const performanceTimer = setInterval(() => { try { performanceSnapshot(); } catch (error) { console.error('Performance sample:', error.message); } }, 1000);
+    performanceTimer.unref?.();
     Menu.setApplicationMenu(Menu.buildFromTemplate([{ label: 'RSV Player', submenu: [{ role: 'about' }, { type: 'separator' }, { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' }, { type: 'separator' }, { role: 'quit' }] }, { label: 'Output', submenu: [{ label: 'Graphics program', click: () => output(1) },{label:'VB / STK program',click:()=>output(2)},{type:'separator'},{label:'Confidence monitor',accelerator:'CommandOrControl+Shift+M',click:()=>confidenceMonitor()}] }, { label: 'Help', submenu: [{ label: 'Check for updates…', click: () => checkForUpdates() }] }, { role: 'viewMenu' }]));
     const icon=nativeImage.createFromPath(path.resolve(__dirname,'../assets/menu-barTemplate.png'));
     icon.setTemplateImage(true);
