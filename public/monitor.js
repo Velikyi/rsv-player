@@ -12,6 +12,7 @@ let cueById = new Map();
 let indexById = new Map();
 let timerPaints = [];
 let timelinePaint = null;
+let projectLogoKey = '';
 
 function setText(id, text) { const node = $(id); if (node) node.textContent = text; }
 function fmt(ms) {
@@ -168,6 +169,37 @@ function nextSlideOf(entry) {
   return next ? { index: slide.index + 1, total: slide.slides.length, text: next.text || '' } : null;
 }
 
+async function updateProjectLogo() {
+  const image = document.getElementById('projectLogo');
+  if (!image) return;
+  const key = `${project?.id || ''}:${project?.logoAssetId || ''}`;
+  if (key === projectLogoKey) return;
+  projectLogoKey = key;
+  if (!project?.logoAssetId) {
+    image.hidden = true;
+    image.removeAttribute('src');
+    return;
+  }
+  try {
+    const assets = await (await fetch('/api/media', { cache: 'no-store' })).json();
+    if (projectLogoKey !== key) return;
+    const asset = assets[project.logoAssetId];
+    if (asset?.status === 'ready' && asset.url) {
+      image.src = asset.url;
+      image.alt = `${project.name || 'Project'} logo`;
+      image.hidden = false;
+      image.onerror = () => { image.hidden = true; };
+    } else {
+      image.hidden = true;
+      projectLogoKey = '';
+      setTimeout(updateProjectLogo, 1500);
+    }
+  } catch {
+    image.hidden = true;
+    projectLogoKey = '';
+  }
+}
+
 function render() {
   if (!state) return;
   timerPaints = [];
@@ -176,6 +208,7 @@ function render() {
   const info = computeNext(actives);
   setText('showName', rundown?.name || 'No show selected');
   setText('projectName', project?.name || '');
+  updateProjectLogo();
   const live = actives.length > 0;
   document.querySelector('.board')?.classList.toggle('is-empty', !live);
   renderCurrent(actives);

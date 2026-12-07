@@ -27,7 +27,7 @@ body{
 }
 .topline{height:72px;flex:none;display:flex;align-items:center;justify-content:space-between;gap:24px;padding:0 32px;border-bottom:1px solid var(--line);background:#0a1018cc;backdrop-filter:blur(8px)}
 .brand{display:flex;align-items:baseline;gap:20px;min-width:0}
-.brand-logo{height:34px;width:auto;display:block;flex:none;align-self:center}
+.brand-logo{height:34px;width:auto;display:block;flex:none;align-self:center}.project-logo{height:40px;width:auto;max-width:150px;display:block;flex:none;align-self:center;object-fit:contain}.project-logo[hidden]{display:none}
 .show-name{font-size:26px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#e8eefb;letter-spacing:.2px}
 .project-name{font-size:11px;font-weight:650;letter-spacing:2px;text-transform:uppercase;color:var(--muted-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
