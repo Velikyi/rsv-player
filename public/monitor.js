@@ -13,6 +13,8 @@ let indexById = new Map();
 let timerPaints = [];
 let timelinePaint = null;
 let projectLogoKey = '';
+let lastActiveEntries = [];
+let lastActiveProjectId = '';
 
 function setText(id, text) { const node = $(id); if (node) node.textContent = text; }
 function fmt(ms) {
@@ -206,10 +208,15 @@ function render() {
   timelinePaint = null;
   const actives = allActive();
   const info = computeNext(actives);
+  if ((project?.id || '') !== lastActiveProjectId) {
+    lastActiveProjectId = project?.id || '';
+    lastActiveEntries = [];
+  }
+  if (actives.length) lastActiveEntries = actives;
+  const showingCleared = actives.length === 0 && lastActiveEntries.length > 0;
   setText('showName', rundown?.name || 'No show selected');
   updateProjectLogo();
-  const live = actives.length > 0;
-  document.querySelector('.board')?.classList.toggle('is-empty', !live);
+  document.querySelector('.board')?.classList.toggle('is-empty', actives.length === 0 && !showingCleared);
   renderCurrent(actives);
   renderVbTimer(actives);
   renderTimeline(actives, info);
@@ -220,13 +227,15 @@ function render() {
 function renderCurrent(actives) {
   const list = $('currentList');
   const section = document.querySelector('.current');
+  const cleared = actives.length === 0 && lastActiveEntries.length > 0;
+  const entries = actives.length ? actives : (cleared ? lastActiveEntries : []);
   list.replaceChildren();
-  list.classList.toggle('many', actives.length > 1);
-  section.classList.toggle('is-empty', actives.length === 0);
-  if (!actives.length) return;
-  actives.forEach(entry => {
+  list.classList.toggle('many', entries.length > 1);
+  section.classList.toggle('is-empty', entries.length === 0);
+  if (!entries.length) return;
+  entries.forEach(entry => {
     const content = currentContent(entry);
-    const row = el('article', 'current-entry');
+    const row = el('article', `current-entry${cleared ? ' is-cleared' : ''}`);
     row.style.setProperty('--cue-accent', content.accent);
     const kicker = el('div', 'entry-kicker');
     kicker.append(el('span', 'entry-type', content.type));
