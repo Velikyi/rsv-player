@@ -121,6 +121,7 @@ app.whenReady().then(() => {
   });
 });
 app.on('window-all-closed', () => {});
-app.on('activate',()=>{if(base)controller();});
-app.on('second-instance',()=>{if(base)controller();});
+// Deliberately no activate handler: the controller opens only from the menu bar.
+// macOS sends 'activate' during launch, which would otherwise open the window.
+app.on('second-instance',()=>{});
 app.on('before-quit', () => { quitting = true; if (powerBlock !== undefined) powerSaveBlocker.stop(powerBlock); clearInterval(hardwarePoll); hardware.stop(); server?.close(); });
