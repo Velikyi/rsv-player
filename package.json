@@ -1,7 +1,7 @@
 {
   "name": "html-player",
   "productName": "RSV Player",
-  "version": "0.1.19",
+  "version": "0.1.20",
   "private": true,
   "description": "Layered HTML graphics playout for live production",
   "main": "src/main.cjs",
