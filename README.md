@@ -4,7 +4,7 @@ HTML graphics and sponsor/media playout server with independent GFX and VB outpu
 
 ## Start
 
-Double-click **Start Server.command**. It starts the native host and web server in the background, with a play icon in the macOS menu bar and no startup window or Dock icon. From that menu, choose **Show app** for the built-in controller or **Open in browser** for your default browser. Closing the controller hides it; outputs keep running. Use **Quit RSV Player** in the menu to stop the server. Requires `npm install` and `npm run build:native` once. The native helper is already built on this Mac. macOS Desktop Video drivers must be installed.
+Double-click **Start Server.command**. It starts the native host and web server in the background, with the RSV Player icon in the macOS menu bar and Dock and **no startup window**. From the menu bar icon, choose **Show app** for the built-in controller or **Open in browser** for your default browser. Closing the controller hides it; outputs keep running. Use **Quit RSV Player** in the menu to stop the server. Requires `npm install` and `npm run build:native` once. The native helper is already built on this Mac. macOS Desktop Video drivers must be installed.
 
 - Projects: http://127.0.0.1:3100/
 - Controller for the loaded rundown: http://127.0.0.1:3100/rundown.html

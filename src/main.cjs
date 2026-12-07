@@ -103,10 +103,9 @@ app.whenReady().then(() => {
   server.on('error', error => { dialog.showErrorBox('RSV Player', `Cannot use port ${port}: ${error.message}`); if (!quitting) app.quit(); });
   server.listen(port, '127.0.0.1', () => {
     base = `http://127.0.0.1:${server.address().port}`;
-    controller();
     hardware.configure(server.playoutState.channels, base).catch(error => { hardware.status.startup = { status: 'error', error: error.message }; });
     hardwarePoll = setInterval(() => hardware.reconnect().catch(console.error), 5000);
-    Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: 'appMenu' }, { label: 'Output', submenu: [{ label: 'Graphics program', click: () => output(1) },{label:'VB / STK program',click:()=>output(2)}] }, { label: 'Help', submenu: [{ label: 'Check for updates…', click: () => checkForUpdates() }] }, { role: 'viewMenu' }]));
+    Menu.setApplicationMenu(Menu.buildFromTemplate([{ label: 'RSV Player', submenu: [{ role: 'about' }, { type: 'separator' }, { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' }, { type: 'separator' }, { role: 'quit' }] }, { label: 'Output', submenu: [{ label: 'Graphics program', click: () => output(1) },{label:'VB / STK program',click:()=>output(2)}] }, { label: 'Help', submenu: [{ label: 'Check for updates…', click: () => checkForUpdates() }] }, { role: 'viewMenu' }]));
     const icon=nativeImage.createFromPath(path.resolve(__dirname,'../assets/menu-barTemplate.png'));
     icon.setTemplateImage(true);
     tray=new Tray(icon);tray.setToolTip('RSV Player');
