@@ -142,7 +142,7 @@ body[data-mode=run] .cue-review.enabled{visibility:visible;opacity:1;filter:none
 .cue-group-heading .group-count{flex-shrink:0}
 .cue-group-heading .group-note:focus,.cue-group-heading .group-name:focus{text-overflow:clip}
 
-.cue-group-heading{cursor:default}.cue-group-child{margin-left:26px}
+.cue-group-heading{cursor:default}body[data-mode=run] .cue-group-heading.group-activate{cursor:pointer}body[data-mode=run] .cue-group-heading.group-activate:hover{filter:brightness(1.1)}.cue-group-child{margin-left:26px}
 /* Preserve the cue alignment while removing editing controls in Run mode. */
 body[data-mode=run] .cue-delete,body[data-mode=run] .cue-grip{visibility:hidden;pointer-events:none}
 /* Cue ordering is visual; omit the generated numeric labels. */
