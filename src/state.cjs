@@ -178,7 +178,7 @@ function coreCommand(state,input) {
   }
   else if(action==='stop'){
    const mediaActive=state.mediaSession?.cueId===id&&state.mediaSession.mode!=='empty';
-   if(state.mediaSession?.cueId===id){state.sponsorLock=null;state.mediaSession={...state.mediaSession,id:randomUUID(),mode:'empty',kind:'empty',entries:[],loop:[],stepAt:Date.now(),cued:false,playing:false,fadeMs:2000,audioFadeMs:2000};}
+   if(state.mediaSession?.cueId===id){const wasVideo=state.mediaSession.kind==='video';state.sponsorLock=null;state.mediaSession={...state.mediaSession,id:randomUUID(),mode:'empty',kind:'empty',entries:[],loop:[],stepAt:Date.now(),cued:false,playing:false,fadeMs:wasVideo?2000:1500,audioFadeMs:wasVideo?2000:6000};}
    if(active)delete state.layers[active[0]];
    if((active||mediaActive&&cue.kind==='image')&&cue.kind!=='lyrics'&&state.timing.autoFollow&&state.selectedId===id){const i=state.rundown.findIndex(c=>c.id===id),next=state.rundown.slice(i+1).find(c=>c.kind!=='group'&&!c.floated);if(next){state.selectedId=next.id;if(next.kind==='lyrics')next.slideIndex=0;}}
   }
