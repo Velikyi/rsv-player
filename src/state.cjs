@@ -104,7 +104,9 @@ function coreCommand(state,input) {
  }else if(action==='timing'){
   if(!['manual','auto'].includes(input.mode)||!Number.isInteger(input.durationMs)||input.durationMs<1||input.durationMs>86400000)throw new Error('Timing must be manual or auto with a duration of 1–86400000 milliseconds');
   for(const key of ['superSize','line1Size','line2Size'])if(input[key]!==undefined&&(!Number.isFinite(input[key])||input[key]<25||input[key]>200))throw Error('Super size must be 25–200 percent');
-  state.timing={...state.timing,...Object.fromEntries(['superSize','line1Size','line2Size'].filter(key=>input[key]!==undefined).map(key=>[key,input[key]])),mode:input.mode,durationMs:input.durationMs,autoFollow:input.autoFollow??state.timing.autoFollow??false};
+  if(input.superBackdropEnabled!==undefined&&typeof input.superBackdropEnabled!=='boolean')throw Error('Choose whether the super background is enabled');
+  if(input.superBackdropOpacity!==undefined&&(!Number.isFinite(input.superBackdropOpacity)||input.superBackdropOpacity<0||input.superBackdropOpacity>100))throw Error('Background opacity must be 0–100 percent');
+  state.timing={...state.timing,...Object.fromEntries(['superBackdropEnabled','superBackdropOpacity'].filter(key=>input[key]!==undefined).map(key=>[key,input[key]])),...Object.fromEntries(['superSize','line1Size','line2Size'].filter(key=>input[key]!==undefined).map(key=>[key,input[key]])),mode:input.mode,durationMs:input.durationMs,autoFollow:input.autoFollow??state.timing.autoFollow??false};
   for(const layer of Object.values(state.layers))if(layer.kind!=='lyrics'){layer.holdDurationMs=input.mode==='auto'?input.durationMs:null;layer.stopAt=layer.holdDurationMs&&Number.isFinite(layer.holdStartedAt)?layer.holdStartedAt+layer.holdDurationMs:null;}
  }else if(action==='project-add'){
   if(!input.name?.trim())throw new Error('Enter a project name');

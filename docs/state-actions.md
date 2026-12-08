@@ -104,7 +104,7 @@ POST /api/command  ->  command(state, input)  ->  prepareMedia  ->  persist  -> 
 | `add` | `templateId`, `data?`, `beforeId?`, `name?` | Adds a cue from a template |
 | `template-save` | `template` | Creates/updates a project template; refuses if live |
 | `configure` | `channels` | Validates outputs; resets affected layers/session |
-| `timing` | `mode`, `durationMs`, `autoFollow?`, `superSize?`, `line1Size?`, `line2Size?` | Global auto-stop/timing and super sizing |
+| `timing` | `mode`, `durationMs`, `autoFollow?`, `superSize?`, `line1Size?`, `line2Size?`, `superBackdropEnabled?`, `superBackdropOpacity?` | Global auto-stop/timing and super sizing |
 | `monitor-volume` | `volume` | Media monitor gain (0–1) |
 
 ## Validation buckets
