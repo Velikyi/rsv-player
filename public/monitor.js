@@ -16,7 +16,7 @@ let projectLogoKey = '';
 let lastActiveEntries = [];
 let lastActiveProjectId = '';
 
-function setText(id, text) { const node = $(id); if (node) node.textContent = text; }
+function setText(id, text) { const node = $(id); if (node && node.textContent !== String(text)) node.textContent = text; }
 function fmt(ms) {
   if (!Number.isFinite(ms)) return '—';
   const total = Math.max(0, Math.ceil(ms / 1000));
@@ -246,6 +246,7 @@ function render() {
   renderTimeline(actives, info);
   renderNext(info, actives);
   paintTimers();
+  scheduleTextFit();
 }
 
 function renderCurrent(actives) {
@@ -336,12 +337,16 @@ function renderTimeline(actives, info) {
       const right = el('span', undefined, vb.total);
       labels.append(left, right);
       track.append(fill, labels);
+      let previousProgress=null;
       const paint = () => {
         const value = vbState(primary);
         if (!value) return;
-        fill.style.width = `${clamp(value.progress ?? 0, 0, 1) * 100}%`;
-        left.textContent = `${value.label} · ${oneLine(value.detail)}`;
-        right.textContent = value.total;
+        const progress=clamp(value.progress ?? 0,0,1);
+        fill.style.transition=previousProgress===null||progress<previousProgress?'none':'transform 120ms linear';
+        fill.style.transform=`scaleX(${progress})`;previousProgress=progress;
+        const label=`${value.label} · ${oneLine(value.detail)}`;
+        if(left.textContent!==label)left.textContent=label;
+        if(right.textContent!==value.total)right.textContent=value.total;
       };
       timelinePaint = paint;
       paint();
@@ -472,8 +477,25 @@ function sponsorTimer(session, entry) {
 }
 
 function paintTimers() {
+  if(document.hidden)return;
   for (const paint of timerPaints) paint();
   timelinePaint?.();
+}
+
+let textFitFrame=0;
+function fitTextPanel(panel,property){
+ if(!panel||!panel.clientHeight)return;
+ panel.style.setProperty(property,'1');
+ const fits=()=>panel.scrollHeight<=panel.clientHeight&&panel.scrollWidth<=panel.clientWidth;
+ if(fits())return;
+ let low=.15,high=1;
+ for(let i=0;i<12;i++){const value=(low+high)/2;panel.style.setProperty(property,String(value));if(fits())low=value;else high=value;}
+ panel.style.setProperty(property,String(low*.99));
+}
+function scheduleTextFit(){
+ cancelAnimationFrame(textFitFrame);textFitFrame=requestAnimationFrame(()=>{
+  fitTextPanel($('currentList'),'--now-scale');fitTextPanel($('nextContent'),'--next-scale');
+ });
 }
 
 function boot() {
@@ -499,6 +521,8 @@ function boot() {
     } catch (error) { console.error(error); }
   };
   setInterval(paintTimers, 120);
+  new ResizeObserver(scheduleTextFit).observe(document.querySelector('.board'));
+  document.fonts.ready.then(scheduleTextFit);
 }
 
 boot();
