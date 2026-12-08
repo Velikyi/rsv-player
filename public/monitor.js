@@ -56,6 +56,20 @@ function firstPlayableAfter(index) {
   return null;
 }
 function firstPlayable() { return firstPlayableAfter(-1); }
+function firstGroupAfter(index) {
+  for (let i = index + 1; i < cues.length; i++) if (cues[i].kind === 'group') return { cue: cues[i], index: i };
+  return null;
+}
+function groupChildren(groupIndex) {
+  const range = groupAt(groupIndex);
+  return cues.slice(range.start, range.end).filter(cue => cue.kind !== 'group' && !cue.floated);
+}
+function durationText(value) {
+  const match = String(value || '').trim().match(/^(\d{1,3}):(\d{2})(?::(\d{2}))?$/);
+  if (!match) return '';
+  const seconds = Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3] || 0);
+  return fmt(seconds * 1000);
+}
 
 function activeGfx() {
   if (!state) return [];
@@ -155,13 +169,23 @@ function currentContent(entry) {
 
 function computeNext(actives) {
   const primary = actives[0] || null;
+  if (primary) {
+    const target = firstPlayableAfter(primary.index);
+    const targetIndex = target ? indexById.get(target.id) ?? -1 : -1;
+    const nextGroup = firstGroupAfter(primary.index);
+    const nextSlide = primary.cue?.kind === 'lyrics' ? nextSlideOf(primary) : null;
+    return { primary, target, nextGroup, nextSlide, groupIsNext: Boolean(nextGroup && !nextSlide && (!target || nextGroup.index < targetIndex)), cleared: false };
+  }
+  if (lastActiveEntries.length) {
+    const focus = lastActiveEntries[0];
+    const target = firstPlayableAfter(focus.index);
+    const targetIndex = target ? indexById.get(target.id) ?? -1 : -1;
+    const nextGroup = firstGroupAfter(focus.index);
+    return { primary: null, target, nextGroup, nextSlide: null, groupIsNext: Boolean(nextGroup && (!target || nextGroup.index < targetIndex)), cleared: true };
+  }
   const parked = cueById.get(state.selectedId) || null;
-  let target = null;
-  if (primary) target = firstPlayableAfter(primary.index);
-  else if (parked && parked.kind !== 'group' && !parked.floated) target = parked;
-  else target = firstPlayable();
-  const nextSlide = primary?.cue?.kind === 'lyrics' ? nextSlideOf(primary) : null;
-  return { primary, target, nextSlide };
+  const target = parked && parked.kind !== 'group' && !parked.floated ? parked : firstPlayable();
+  return { primary: null, target, nextGroup: null, nextSlide: null, groupIsNext: false, cleared: false };
 }
 function nextSlideOf(entry) {
   const cue = entry.cue;
@@ -296,7 +320,12 @@ function renderTimeline(actives, info) {
   track.replaceChildren();
   track.className = 'timeline-track';
   setText('timelineCaption', '');
+  const cleared = actives.length === 0 && lastActiveEntries.length > 0;
   const primary = actives[0] || null;
+  const focus = primary || (cleared ? lastActiveEntries[0] : null) || (info.target ? { cue: info.target, index: indexById.get(info.target.id) ?? -1 } : null);
+  if (!focus) { setText('timelineGroup', ''); return; }
+  const focusGroup = groupAt(focus.index);
+  setText('timelineGroup', focusGroup.group?.name || '');
   if (primary?.type === 'media') {
     const vb = vbState(primary);
     if (vb) {
@@ -320,8 +349,6 @@ function renderTimeline(actives, info) {
     }
   }
 
-  const focus = primary || (info.target ? { cue: info.target, index: indexById.get(info.target.id) ?? -1 } : null);
-  if (!focus) return;
   const cue = focus.cue;
   if (cue?.kind === 'lyrics') {
     const gfx = primary?.type === 'gfx' ? primary : { cue, layer: cue };
@@ -331,17 +358,17 @@ function renderTimeline(actives, info) {
       const block = el('div', 'timeline-block', String(index + 1));
       block.style.setProperty('--block-color', color);
       if (!primary) {
-        if (index === slide.index) block.classList.add('is-next');
+        if (index === slide.index) block.classList.add(cleared ? 'is-past' : 'is-next');
       } else if (index < slide.index) block.classList.add('is-past');
       else if (index === slide.index) block.classList.add('is-current');
       else if (index === slide.index + 1) block.classList.add('is-next');
       track.append(block);
     });
-    setText('timelineCaption', `SLIDE ${slide.index + 1} / ${slide.slides.length || '?'} · ${cue.name || ''}`);
+    setText('timelineCaption', `SLIDE ${slide.index + 1} / ${slide.slides.length || '?'}`);
     return;
   }
 
-  const group = groupAt(focus.index);
+  const group = focusGroup;
   const groupCues = cues.slice(group.start, group.end).filter(item => item.kind !== 'group');
   const focusIndex = focus.index;
   const position = groupCues.findIndex(item => item.id === cue.id) + 1;
@@ -350,21 +377,39 @@ function renderTimeline(actives, info) {
     const block = el('div', 'timeline-block', groupCues.length <= 10 ? timelineLabel(item) : shortType(item));
     block.style.setProperty('--block-color', safeColor(item.colour || group.group?.colour, PALETTE[0]));
     if (itemIndex < focusIndex) block.classList.add('is-past');
-    else if (itemIndex === focusIndex) block.classList.add(primary ? 'is-current' : 'is-next');
+    else if (itemIndex === focusIndex) block.classList.add(primary ? 'is-current' : cleared ? 'is-past' : 'is-next');
     else if (itemIndex === focusIndex + 1) block.classList.add('is-next');
     track.append(block);
   });
   if (!groupCues.length) track.append(el('div', 'timeline-block is-current', cueType(cue)));
-  setText('timelineCaption', `${position ? `CUE ${position} / ${groupCues.length}` : ''}${group.group ? ` · ${group.group.name}` : ''}`);
+  setText('timelineCaption', position ? `CUE ${position} / ${groupCues.length}` : '');
 }
 
 function renderNext(info, actives) {
   const box = $('nextContent');
   box.replaceChildren();
   if (info.nextSlide) {
+    const groupName = info.primary ? groupAt(info.primary.index).group?.name || '' : '';
+    if (groupName) box.append(el('div', 'next-group', groupName));
     const kicker = el('div', 'next-kicker');
     kicker.append(el('span', 'next-type-label', 'SANGTEKST'), el('span', 'muted', `NEXT SLIDE ${info.nextSlide.index + 1} / ${info.nextSlide.total}`));
     box.append(kicker, el('div', 'next-title', info.nextSlide.text || '(blank slide)'));
+    return;
+  }
+  if (info.groupIsNext) {
+    const groupCue = info.nextGroup.cue;
+    const children = groupChildren(info.nextGroup.index);
+    const hasContent = children.length > 0;
+    box.append(el('div', `next-section-label${hasContent ? '' : ' is-talk'}`, hasContent ? 'NEXT SECTION' : 'TALKING POINT · NO GRAPHICS'));
+    box.append(el('div', 'next-title', groupCue.name || 'Next section'));
+    const meta = [durationText(groupCue.data?.crescat?.duration), oneLine(groupCue.data?.notes)].filter(Boolean).join(' · ');
+    if (meta) box.append(el('div', 'next-group-meta', meta));
+    const after = children[0] || info.target;
+    if (after) {
+      const then = el('div', 'next-then', 'THEN');
+      then.append(el('strong', undefined, after.name || cueType(after)));
+      box.append(then);
+    }
     return;
   }
   const target = info.target;
@@ -373,6 +418,7 @@ function renderNext(info, actives) {
     return;
   }
   const group = groupAt(indexById.get(target.id) ?? -1);
+  if (group.group?.name) box.append(el('div', 'next-group', group.group.name));
   const content = target.kind === 'lyrics'
     ? { primary: target.name || 'Song', secondary: firstSlideText(target) }
     : target.kind === 'video'
@@ -386,8 +432,6 @@ function renderNext(info, actives) {
             : { primary: graphicFields(target)[0] || target.name || 'Super', secondary: graphicFields(target)[1] || '' };
   const kicker = el('div', 'next-kicker');
   kicker.append(el('span', 'next-type-label', cueType(target)));
-  const groupName = displayGroup(group.group?.name, content.primary);
-  if (groupName) kicker.append(el('span', 'muted', groupName));
   box.append(kicker, el('div', 'next-title', content.primary));
   if (content.secondary) box.append(el('div', 'next-subline', content.secondary));
 }
