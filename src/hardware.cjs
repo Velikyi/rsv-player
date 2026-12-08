@@ -102,15 +102,16 @@ class Hardware {
     const window = new BrowserWindow({ show: false, useContentSize: true, width, height, transparent: !opaque, backgroundColor: opaque ? '#000000' : '#00000000', webPreferences: { preload:path.join(__dirname,'playout-preload.cjs'),additionalArguments:[channel.id===2?'--native-audio':'--mute-audio'],offscreen: true, backgroundThrottling: false, nodeIntegration: false, contextIsolation: true, sandbox: true } });
     child.stdio[3].on('error',error=>{console.error('Native audio pipe:',error.message);});
     let blocked = false, pending, outputText = '';
-    let painted=0,sent=0,superseded=0,conversionMs=0,restarting=false;
-    const metrics=()=>({painted,sent,superseded,bitmapMs:sent?Number((conversionMs/sent).toFixed(2)):0});
+    let painted=0,sent=0,superseded=0,conversionMs=0,restarting=false,lastPaintAt=performance.now(),idleRefreshes=0;
+    const metrics=()=>({painted,sent,superseded,idleRefreshes,bitmapMs:sent?Number((conversionMs/sent).toFixed(2)):0});
     const write = image => {
-      if (child.stdin.destroyed) return;
+      if (child.stdin.destroyed||image.isEmpty()) return;
       const started=performance.now();let bitmap;
       try { bitmap=bitmapForOutput(image,width,height,nativeImage); }
       catch(error){this.status[channel.id]={status:'error',error:error.message};return;}
       conversionMs+=performance.now()-started;
       if(bitmap.length!==width*height*4){this.status[channel.id]={status:'error',error:'Renderer frame dimensions mismatch'};return;}
+      if(this.status[channel.id]?.error==='Renderer frame dimensions mismatch')delete this.status[channel.id].error;
       sent++;blocked=!child.stdin.write(bitmap);
     };
     child.stdin.on('drain', () => { blocked = false; if (pending) { const image = pending; pending = undefined; write(image); } });
@@ -130,11 +131,17 @@ class Hardware {
     });
     window.webContents.setFrameRate(fps);
     window.webContents.on('paint', (_event, _dirty, image) => {
-      painted++;
+      painted++;lastPaintAt=performance.now();
       // Keep only the newest image while the pipe is busy. Avoid converting frames
       // that would be replaced before they could reach the device.
       if(blocked){if(pending)superseded++;pending=image;}else write(image);
     });
+    // A transparent, unchanged GFX scene otherwise stops painting entirely.
+    // Refresh at most twice a second during idle; SDI keeps its hardware clock.
+    const idleRefresh=channel.id===1?setInterval(()=>{
+      if(!window.isDestroyed()&&!child.stdin.destroyed&&!blocked&&performance.now()-lastPaintAt>=500){idleRefreshes++;window.webContents.invalidate();}
+    },500):null;
+    window.once('closed',()=>clearInterval(idleRefresh));
     window.loadURL(outputURL(base,channel));
     window.webContents.on('render-process-gone', () => {
       if (restarting || this.outputs.get(channel.id)?.window !== window) return;

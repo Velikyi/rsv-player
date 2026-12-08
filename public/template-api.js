@@ -29,7 +29,18 @@ function applySuperSizing(data){
 }
 addEventListener('message',event=>{
  if(event.source!==parent||event.data?.type!=='html-player')return;
- const {method,data}=event.data;
+ const {method,data,requestId}=event.data;
+ if(method==='prepare'){
+  (async()=>{
+   applySuperSizing(data);window.update?.(JSON.stringify(data));
+   await document.fonts.ready;
+   await Promise.all([...document.images].map(image=>image.decode?.().catch(()=>{})));
+   // Font promises can resolve before layout has been committed.
+   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+   parent.postMessage({type:'html-player-template-prepared',requestId},'*');
+  })().catch(error=>console.warn('Template preparation failed',error));
+  return;
+ }
  if(method==='update'||method==='preview')applySuperSizing(data);
  if(method==='preview'){
   playoutKeyboard=false;

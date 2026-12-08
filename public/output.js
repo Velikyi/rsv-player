@@ -15,44 +15,69 @@ addEventListener('keydown',e=>{if(parent!==window&&(e.code==='Space'||e.key===' 
 addEventListener('keyup',e=>{if(parent!==window&&(e.code==='Space'||e.key===' ')){e.preventDefault();e.stopImmediatePropagation();}},true);
 addEventListener('message',e=>{if(e.data?.type==='html-player-template-space'&&[...frames.values()].some(item=>item.frame.contentWindow===e.source))relaySpace();});
 
-// Keep one never-played iframe warm for the selected cue, so a take does not pay
-// for template load/parse. Stopped cues still use the existing remove lifecycle.
-let preload=null;
-function dropPreload(){if(preload){preload.frame.remove();preload=null;}}
+// Prepare fonts, images and layout before a take. Never run a hidden play timeline.
+const TAKE_BUFFER_MS=120;
+let preload=null,prepareSequence=0;
+function cancelItem(item){item.cancelled=true;clearTimeout(item.prepareTimer);clearTimeout(item.takeTimer);}
+function dropPreload(){if(preload){cancelItem(preload);preload.frame.remove();preload=null;}}
+function ownsItem(item){return !item.cancelled&&[...frames.values()].includes(item);}
+function startPrepared(item){
+ if(!item.prepared||!ownsItem(item)||item.startScheduled)return;
+ item.startScheduled=true;
+ item.takeTimer=setTimeout(()=>{
+  if(!ownsItem(item))return;
+  item.frame.style.visibility='visible';
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+   if(!ownsItem(item))return;
+   invoke(item.frame,'update',item.cue.data);invoke(item.frame,'play');item.played=true;
+  }));
+ },item.cue.kind==='lyrics'?0:TAKE_BUFFER_MS);
+}
+function prepareItem(item){
+ if(!item.loaded||item.cancelled)return;
+ item.prepared=false;item.requestId=++prepareSequence;clearTimeout(item.prepareTimer);
+ item.frame.contentWindow.postMessage({type:'html-player',method:'prepare',data:item.cue.data,requestId:item.requestId},'*');
+ // Older adapters can still play; do not wait indefinitely for their acknowledgement.
+ item.prepareTimer=setTimeout(()=>{if(item.cancelled)return;item.prepared=true;startPrepared(item);},1500);
+}
+function createItem(cue){
+ const frame=document.createElement('iframe');frame.sandbox='allow-scripts';frame.style.visibility='hidden';frame.style.zIndex=cue.layer||0;frame.title=cue.name||'Preload';
+ const item={frame,cue,loaded:false,prepared:false};
+ frame.onload=()=>{item.loaded=true;prepareItem(item);};frame.src=cue.template;stage.append(frame);return item;
+}
+addEventListener('message',event=>{
+ if(event.data?.type!=='html-player-template-prepared')return;
+ const item=[preload,...frames.values()].find(item=>item?.frame.contentWindow===event.source);
+ if(!item||item.cancelled||item.requestId!==event.data.requestId)return;
+ clearTimeout(item.prepareTimer);item.prepared=true;startPrepared(item);
+});
 function preloadSelected(cue){
- if(view!=='graphics'||!cue?.template||mediaKinds.includes(cue.kind)){dropPreload();return;}
+ if(view!=='graphics'||!cue?.template||mediaKinds.includes(cue.kind)||cue.channel!==undefined&&cue.channel!==channel){dropPreload();return;}
  if([...frames.values()].some(item=>item.cue.id===cue.id)){dropPreload();return;}
- if(preload&&preload.cue.id===cue.id&&preload.cue.template===cue.template){preload.cue=cue;if(preload.ready)invoke(preload.frame,'update',cue.data);return;}
- dropPreload();
- const frame=document.createElement('iframe');frame.sandbox='allow-scripts';frame.src=cue.template;frame.style.zIndex=0;frame.style.visibility='hidden';frame.title=cue.name||'Preload';
- const item={frame,cue,ready:false};preload=item;
- frame.onload=()=>{item.ready=true;if(preload===item)invoke(frame,'update',cue.data);};
- stage.append(frame);
+ if(preload&&preload.cue.id===cue.id&&preload.cue.template===cue.template){
+  const changed=JSON.stringify(preload.cue.data)!==JSON.stringify(cue.data);preload.cue=cue;if(changed)prepareItem(preload);return;
+ }
+ dropPreload();preload=createItem(cue);
 }
 
 let receivedOutputState=false;
 new PlayerEvents().onmessage=e=>{
  const state=JSON.parse(e.data),join=!receivedOutputState;receivedOutputState=true;sponsorPlayer.render(view==='graphics'?null:state.mediaSession,{join}).catch(console.error);
  const active=new Map(Object.entries(state.layers).filter(([,cue])=>view!=='media'&&cue.channel===channel));
- for(const [key,item] of frames)if(!active.has(key)||active.get(key).instance!==item.cue.instance){pendingStops.set(item.frame.contentWindow,item);removeStopped(item,600);invoke(item.frame,'stop');frames.delete(key);}
+ for(const [key,item] of frames)if(!active.has(key)||active.get(key).instance!==item.cue.instance){cancelItem(item);if(item.played){pendingStops.set(item.frame.contentWindow,item);removeStopped(item,600);invoke(item.frame,'stop');}else item.frame.remove();frames.delete(key);}
  for(const [key,sourceCue] of active){
   const cue=sourceCue.kind==='lyrics'?sourceCue:{...sourceCue,data:{...sourceCue.data,_superSizing:state.timing}};
   let item=frames.get(key);
   if(!item){
    const use=preload&&preload.cue.id===cue.id&&preload.cue.template===cue.template?preload:null;
-   if(use){
-    preload=null;const frame=use.frame;frame.style.visibility='visible';frame.style.zIndex=cue.layer;frame.title=cue.name;
-    item={frame,cue};frames.set(key,item);
-    if(use.ready){invoke(frame,'update',cue.data);invoke(frame,'play');}
-    else frame.onload=()=>{invoke(frame,'update',cue.data);invoke(frame,'play');};
-   }else{
-    const frame=document.createElement('iframe');frame.sandbox='allow-scripts';frame.src=cue.template;frame.style.zIndex=cue.layer;frame.title=cue.name;item={frame,cue};frames.set(key,item);
-    frame.onload=()=>{invoke(frame,'update',frames.get(key)?.cue.data||cue.data);invoke(frame,'play');};stage.append(frame);
-   }
+   item=use||createItem(cue);if(use)preload=null;
+   item.cue=cue;item.frame.style.zIndex=cue.layer;item.frame.title=cue.name;frames.set(key,item);
+   if(use)prepareItem(item);
+   startPrepared(item);
   }
   else {if(JSON.stringify(item.cue.data)!==JSON.stringify(cue.data))invoke(item.frame,'update',cue.data);if(item.cue.step!==cue.step)invoke(item.frame,'next');item.cue=cue;}
  }
- preloadSelected(state.selectedCue);
+ preloadSelected(state.selectedCue?{...state.selectedCue,data:{...state.selectedCue.data,...(state.selectedCue.kind==='lyrics'?{}:{_superSizing:state.timing})}}:null);
 };
 
 addEventListener('message',event=>{

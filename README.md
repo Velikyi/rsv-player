@@ -34,6 +34,8 @@ The native C++ helper loads `/Library/Frameworks/DeckLinkAPI.framework`, discove
 
 Build uses SDK headers found in the installed NDI SDK. To use another compatible SDK, set `DECKLINK_SDK_INCLUDE` to its macOS include directory. The current helper targets the SDK's versioned legacy interfaces; adopting a newer interface requires corresponding source updates.
 
+Graphics output preloads the selected template and prepares its fonts, images and layout before a take. A 120 ms graphics take buffer plus two render frames gives the compositor time to settle; template hold timing still starts after the entrance animation. Legacy adapters without the preparation handshake fall back after 1.5 seconds. The native GFX renderer refreshes unchanged output at a low rate to keep its rendering path warm; the DeckLink helper continues scheduling SDI at the configured frame rate. This reduces cold-start work, but physical SDI smoothness must still be checked on the target hardware.
+
 ## Templates
 
 Place HTML and supporting assets under `public/templates/`. Include `<script src="/template-api.js"></script>` and implement global `play()`, `stop()`, `update(jsonText)` and optionally `next()`. Update receives JSON text with named data fields. Templates have transparent backgrounds and a 1920×1080 stage. Stop animations have 600 ms to complete before the iframe is removed. Existing Caspar-style templates may need the adapter/data parsing adjusted; full CasparCG/SPX protocol compatibility is not the target.
