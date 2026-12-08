@@ -18,8 +18,9 @@ function paintVb(){
  if(s?.mode==='video'&&s.durationMs){const duration=s.durationMs,elapsed=s.playing?Math.min(duration,Math.max(0,Date.now()-(s.startedAt||Date.now()))):0,remaining=Math.max(0,duration-elapsed);timer.hidden=false;timeline.hidden=false;timer.textContent=s.fading?'FADE '+vbTime(Math.max(0,2000-(Date.now()-(s.fadeStartedAt||Date.now())))):(s.playing?'':'CUE ')+vbTime(remaining);fill.style.width=(duration?elapsed/duration*100:0).toFixed(2)+'%';elapsedNode.textContent=vbTime(elapsed);durationNode.textContent=vbTime(duration);}else{timer.hidden=true;timeline.hidden=true;timer.textContent='';fill.style.width='0%';}
 }
 const workspaceEvents=new PlayerEvents();
-workspaceEvents.onmessage=e=>{
- const s=lastState=JSON.parse(e.data);paintVb();const p=s.projects.find(p=>p.id===s.projectId),r=p?.rundowns.find(r=>r.id===s.rundownId);
+workspaceEvents.onmessage=e=>applyWorkspaceState(JSON.parse(e.data));
+function applyWorkspaceState(s){
+ lastState=s;paintVb();const p=s.projects.find(p=>p.id===s.projectId),r=p?.rundowns.find(r=>r.id===s.rundownId);
  updateProjectLogo(p);
  paintOutputDevices();
  document.getElementById('workspaceProjectName').textContent=p?.name||'Project';document.getElementById('workspaceProjectLink').href=`projects.html?project=${encodeURIComponent(p?.id||'')}`;document.getElementById('workspaceProjectLink').setAttribute('aria-label',`Open project ${p?.name||''}`);if(!showNameEdit)showName.textContent=r?.name||'Show';
@@ -110,7 +111,8 @@ const previewLayoutObserver=new ResizeObserver(()=>fitProgramPreviews());preview
 for(const button of document.querySelectorAll('.workspace-mode button'))button.onclick=()=>document.getElementById(button.closest('.workspace-mode').dataset.pane+'Controller').contentWindow.postMessage({type:'html-player-set-mode',mode:button.dataset.mode},location.origin);
 
 document.getElementById('sponsorLock').onclick=async()=>{
- try{const r=await fetch('/api/command',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'sponsor-lock',locked:!lastState?.sponsorLock?.locked})});if(!r.ok)throw Error((await r.json()).error);}catch(error){document.getElementById('workspaceMessage').textContent=error.message;}
+ const button=document.getElementById('sponsorLock');if(button.disabled)return;button.disabled=true;
+ try{applyWorkspaceState(await playerCommand({action:'sponsor-lock',locked:!lastState?.sponsorLock?.locked}));document.getElementById('workspaceMessage').textContent='';}catch(error){document.getElementById('workspaceMessage').textContent=error.message;}finally{button.disabled=false;}
 };
 
 let outputHardware=null,outputHardwareUnavailable=false;

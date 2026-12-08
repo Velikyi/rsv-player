@@ -16,10 +16,12 @@ document.addEventListener('dragstart',cancelDeleteConfirmation,true);
 addEventListener('blur',cancelDeleteConfirmation);
 const $=id=>document.getElementById(id);
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
-async function send(input){if(controllerPane)input={...input,rundownId:controllerRundownId,lane:controllerPane};cancelDeleteConfirmation();try{const r=await fetch('/api/command',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input)});const d=await r.json();if(!r.ok)throw new Error(d.error);$('message').textContent='';return controllerState(d);}catch(e){$('message').textContent=e.message;return null;}}
+const rundownScroll=new RundownScroll({surface:integratedController?$('controllerLayout'):document.scrollingElement,list:$('cues'),transport:document.querySelector('.transport'),button:$('followCue'),storage:localStorage,key:'rsv-follow-cue-'+(controllerPane||'main'),integrated:integratedController});
+async function send(input){if(controllerPane)input={...input,rundownId:controllerRundownId,lane:controllerPane};cancelDeleteConfirmation();try{const d=await playerCommand(input);$('message').textContent='';state=controllerState(d);if(!dragCue&&!document.activeElement?.isContentEditable)render();return state;}catch(e){$('message').textContent=e.message;return null;}}
 function options(select,items,value){select.replaceChildren(...items.map(i=>{const o=el('option',i.name);o.value=i.id;return o;}));select.value=value;}
 function render(){
  if(document.activeElement?.closest('.lyric-layout-controls'))return;
+ const scrollPosition=rundownScroll.capture();
  renderControllerPicker();
  $('hint').textContent=mode==='edit'?'Edit: click a cue name or template text to edit inline. Enter or click away to save.':'Run: click a card or press Space to play / stop. Auto-follow advances after stop.';
  refreshMonitorVolume();
@@ -33,6 +35,7 @@ function render(){
  $('projectName').textContent=project.name;$('rundownName').textContent=rundown.name;$('rundownName').href=`projects.html?project=${encodeURIComponent(project.id)}`;$('count').textContent=`${state.rundown.length} CUES`;
  if(!timingDirty){$('timingMode').value=state.timing.mode;$('autoFollow').checked=Boolean(state.timing.autoFollow);$('duration').value=$('unit').value==='seconds'?state.timing.durationMs/1000:state.timing.durationMs;}
  for(const key of ['superSize','line1Size','line2Size'])if(!timingDirty){$(key).value=$(key+'Value').value=state.timing[key]??100;}
+ if(!timingDirty){$('superBackdropEnabled').checked=Boolean(state.timing.superBackdropEnabled);$('superBackdropOpacity').value=$('superBackdropOpacityValue').value=state.timing.superBackdropOpacity??25;}
  refreshTimingControls();
  const selected=state.rundown.find(c=>c.id===state.selectedId);
  const slideLabel=index=>`${selected.name} · slide ${index+1}`;
@@ -82,22 +85,25 @@ function render(){
   rail.append(remove,grip,cueReviewButton(cue,card),cueFloatButton(cue));shell.append(rail,card);$('cues').append(shell);
  });
  lastSongSelection=state.selectedId;
+ const scrollCue=state.rundown.find(c=>c.id===state.selectedId);rundownScroll.restore(scrollPosition,`${state.rundownId}/${state.selectedId}/${scrollCue?.slideIndex??''}`);
 }
 function editable(node,save){node.contentEditable=mode==='edit'?'true':'false';node.spellcheck=false;node.onblur=save;node.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();node.blur();}};}
 const events=new PlayerEvents();events.onmessage=e=>{state=controllerState(JSON.parse(e.data));$('connection').textContent='● SERVER ONLINE';if(!dragCue&&!document.activeElement?.isContentEditable)render();};events.onerror=()=>{$('connection').textContent='● RECONNECTING';};
 for(const m of ['edit','run'])$(m).onclick=()=>{mode=m;deleteConfirmation=null;localStorage.setItem(modeStorageKey,m);$('edit').classList.toggle('active',m==='edit');$('run').classList.toggle('active',m==='run');$('hint').textContent=m==='edit'?'Edit: click a cue name or template text to edit inline. Enter or click away to save.':'Run: click a card or press Space to play / stop. Auto-follow advances after stop.';render();};
 $('clear').textContent=controllerPane==='sponsor'?'Clear sponsor output':'Clear graphics';$('clear').onclick=()=>send({action:'clear'});
-function refreshTimingControls(){$('duration').step=$('unit').value==='seconds'?'0.5':'500';$('duration').min=$('duration').step;const manual=$('timingMode').value==='manual';$('duration').disabled=manual;$('unit').disabled=manual;}
+function refreshTimingControls(){for(const id of ['superBackdropOpacity','superBackdropOpacityValue'])$(id).disabled=!$('superBackdropEnabled').checked;$('duration').step=$('unit').value==='seconds'?'0.5':'500';$('duration').min=$('duration').step;const manual=$('timingMode').value==='manual';$('duration').disabled=manual;$('unit').disabled=manual;}
 let timingSaveTimer,timingEditVersion=0;
 function scheduleTimingSave(){timingDirty=true;++timingEditVersion;refreshTimingControls();clearTimeout(timingSaveTimer);timingSaveTimer=setTimeout(saveTiming,250);}
 async function saveTiming(){
  clearTimeout(timingSaveTimer);const version=timingEditVersion,value=Number($('duration').value),durationMs=Math.round(value*($('unit').value==='seconds'?1000:1));
  if(!Number.isFinite(durationMs)||durationMs<1||durationMs>86400000)return;
- if(await send({action:'timing',mode:$('timingMode').value,durationMs,autoFollow:$('autoFollow').checked,...Object.fromEntries(['superSize','line1Size','line2Size'].map(key=>[key,Number($(key).value)]))})){if(version===timingEditVersion){timingDirty=false;render();}}
+ if(await send({action:'timing',mode:$('timingMode').value,durationMs,autoFollow:$('autoFollow').checked,superBackdropEnabled:$('superBackdropEnabled').checked,superBackdropOpacity:Number($('superBackdropOpacity').value),...Object.fromEntries(['superSize','line1Size','line2Size'].map(key=>[key,Number($(key).value)]))})){if(version===timingEditVersion){timingDirty=false;render();}}
 }
 for(const id of ['timingMode','duration','autoFollow'])$(id).oninput=scheduleTimingSave;
 $('unit').onchange=()=>{const n=Number($('duration').value);$('duration').value=$('unit').value==='seconds'?n/1000:n*1000;scheduleTimingSave();};
 for(const key of ['superSize','line1Size','line2Size'])for(const id of [key,key+'Value'])$(id).oninput=()=>{const value=Number($(id).value);if(value<25||value>200)return;$(key).value=$(key+'Value').value=value;scheduleTimingSave();};
+$('superBackdropEnabled').oninput=scheduleTimingSave;
+for(const id of ['superBackdropOpacity','superBackdropOpacityValue'])$(id).oninput=()=>{const value=Number($(id).value);if(value<0||value>100)return;$('superBackdropOpacity').value=$('superBackdropOpacityValue').value=value;scheduleTimingSave();};
 $('saveTiming').onclick=saveTiming;
 
 function openAddGraphic(beforeId=null){insertBeforeId=beforeId;const graphics=state.templates.filter(t=>t.kind!=='lyrics'&&t.file!=='/templates/lyrics.html');options($('templateList'),graphics,graphics[0]?.id);$('cueType').value=controllerPane==='sponsor'?'sponsor':'graphic';refreshAddCueFields();$('newCue').showModal();}
@@ -135,7 +141,7 @@ function publishPreview(cue,data){if(controllerPane==='sponsor')return;if(integr
 function refreshPreview(){
  const editing=mode==='edit'&&controllerPane!=='sponsor',key=editing?'edit':'program';
  if(integratedController){if(controllerPane==='graphics')parent.postMessage({type:'html-player-preview-mode',editing,cue:editing?previewPayload(state.rundown.find(c=>c.id===state.selectedId)):null},location.origin);return;}
- const src=editing?'edit-preview.html':controllerPane?`output.html?view=${controllerPane==='sponsor'?'media':'graphics'}`:'output.html';
+ const src=editing?'edit-preview.html':controllerPane?`output.html?view=${controllerPane==='sponsor'?'media':'graphics'}&preview=1`:'output.html?preview=1';
  if(previewMode!==key){previewMode=key;$('preview').src=src;}
  $('previewTitle').textContent=editing?'Template preview':'Program preview';
  $('previewCaption').textContent=editing?'Selected template · static hold point · updates as you type':'Transparent background · same graphics state as native output';

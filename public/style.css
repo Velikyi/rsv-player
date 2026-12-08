@@ -168,3 +168,7 @@ header .app-lockup+small{margin-top:2px}
 .cue-image-frame video{width:100%;height:100%;object-fit:contain;position:absolute;inset:0;background:#000}
 
 .toolbar-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.toolbar-actions button{white-space:nowrap}
+
+#controllerLayout,#cues{overflow-anchor:none}#followCue{white-space:nowrap}
+
+.super-backdrop-settings{border-top:1px solid #303a4c;margin-top:8px;padding-top:8px;display:grid;gap:8px}.super-backdrop-toggle{display:flex;align-items:center;gap:7px;font-size:12px;margin:0}.super-backdrop-toggle input{width:auto;margin:0}.super-backdrop-opacity{display:grid;grid-template-columns:60px minmax(100px,1fr) 60px 16px;align-items:center;gap:8px;margin:0;font-size:12px}.super-backdrop-opacity input{min-width:0;width:100%;margin:0}.super-backdrop-opacity input[type=number]{padding:4px}.super-backdrop-opacity:has(input:disabled){opacity:.45}

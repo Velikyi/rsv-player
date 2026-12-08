@@ -28,6 +28,7 @@ function createServer({ storage, hardware, mediaRoot, actions, settingsFile } = 
   const unsubscribeMeter=hardware?.onMeter?.(meter=>{const packet=`event: audio-meter\ndata: ${JSON.stringify(meter)}\n\n`;for(const client of clients)client.write(packet);});
   const broadcast = () => {
     const full = JSON.stringify(state);
+    server.emit('playout-state',full);
     const slim = [...clients].some(client => client.slim) ? JSON.stringify(slimState()) : null;
     for (const client of clients) {
       if ((client.writableLength || 0) > 4 * 1024 * 1024) { clients.delete(client); client.destroy(); continue; }

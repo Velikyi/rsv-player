@@ -24,6 +24,8 @@ Run/Edit modes use the same card geometry. Edit mode outlines cue names and name
 
 Auto-follow advances selection after the selected live cue stops. Global timing chooses manual stop or auto-stop in seconds/milliseconds. Timing changes apply to subsequent takes. Browser refresh reconnects to current server state; selected rundown/cue and mode remain. Server restart restores projects/settings/cursor but clears on-air output.
 
+The sticky **Follow cue** control remembers whether cursor changes should scroll the rundown into view. When disabled, status updates preserve the visible cue and scroll position. Global super settings also provide a feathered background toggle and opacity percentage; Christmas supers keep their existing reveal/stop masks, including both sides of the double super. Native controller and confidence-monitor windows receive authoritative state and lock command responses through Electron IPC, independently of browser preview-media connections.
+
 ## Desktop Video
 
 Select resolution/framerate (default 1080p50) and connected hardware on the separate output settings page. Device identity and name persist when missing, displayed as `MISSING: name`. The host checks for reconnection every five seconds. Only one key/fill output is configured. Each template chooses a graphics layer.
@@ -34,7 +36,7 @@ The native C++ helper loads `/Library/Frameworks/DeckLinkAPI.framework`, discove
 
 Build uses SDK headers found in the installed NDI SDK. To use another compatible SDK, set `DECKLINK_SDK_INCLUDE` to its macOS include directory. The current helper targets the SDK's versioned legacy interfaces; adopting a newer interface requires corresponding source updates.
 
-Graphics output preloads the selected template and prepares its fonts, images and layout before a take. A 120 ms graphics take buffer plus two render frames gives the compositor time to settle; template hold timing still starts after the entrance animation. Legacy adapters without the preparation handshake fall back after 1.5 seconds. The native GFX renderer refreshes unchanged output at a low rate to keep its rendering path warm; the DeckLink helper continues scheduling SDI at the configured frame rate. This reduces cold-start work, but physical SDI smoothness must still be checked on the target hardware.
+Graphics output preloads the selected template and prepares its fonts, images and layout before a take. Native SDI retains a 120 ms graphics take buffer plus two render frames; template hold timing still starts after the entrance animation. Operator previews (`preview=1`) do not wait for preparation acknowledgements or add a take buffer, join already-held graphics at their static point, and never control on-air hold timing. The native GFX renderer refreshes unchanged output at a low rate to keep its rendering path warm; the DeckLink helper continues scheduling SDI at the configured frame rate. Physical SDI smoothness must still be checked on the target hardware.
 
 ## Templates
 

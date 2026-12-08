@@ -1,8 +1,9 @@
-const { app, BrowserWindow, Menu, Tray, nativeImage, shell, powerSaveBlocker, dialog } = require('electron');
+const { app, BrowserWindow, Menu, Tray, nativeImage, shell, powerSaveBlocker, dialog, ipcMain } = require('electron');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { createServer } = require('./server.cjs');
 const { Hardware } = require('./hardware.cjs');
+const {installControlBridge}=require('./control-bridge.cjs');
 const { readSettings } = require('./settings.cjs');
 const playerUserData=path.join(app.getPath('appData'),'html-player');app.setName('RSV Player');app.setPath('userData',playerUserData);process.title='RSV Player';
 const settingsFile=path.join(playerUserData,'settings.json');
@@ -68,6 +69,7 @@ app.commandLine.appendSwitch('disable-background-timer-throttling');
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
 let server, base, tray, quitting = false, hardwarePoll, controllerWindow, monitorWindow, performanceWindow, powerBlock;
+let controlBridge;
 let perfPrevious = null, perfCache = null;
 if (!app.requestSingleInstanceLock()) app.quit();
 function controller() {
@@ -75,7 +77,7 @@ function controller() {
     if(controllerWindow.isMinimized())controllerWindow.restore();
     controllerWindow.show();controllerWindow.focus();app.focus({steal:true});return;
   }
-  const window=controllerWindow=new BrowserWindow({show:false,width:1440,height:950,backgroundColor:'#101319',title:'RSV Player',webPreferences:{nodeIntegration:false,contextIsolation:true,sandbox:true,backgroundThrottling:false}});
+  const window=controllerWindow=new BrowserWindow({show:false,width:1440,height:950,backgroundColor:'#101319',title:'RSV Player',webPreferences:{preload:path.join(__dirname,'control-preload.cjs'),nodeIntegration:false,contextIsolation:true,sandbox:true,backgroundThrottling:false}});
   window.once('ready-to-show',()=>{if(!quitting){window.show();window.focus();app.focus({steal:true});}});
   window.loadURL(`${base}/rundown.html`);
   window.on('close',event=>{if(!quitting){event.preventDefault();window.hide();}});
@@ -96,7 +98,7 @@ function confidenceMonitor() {
     if (monitorWindow.isMinimized()) monitorWindow.restore();
     monitorWindow.show(); monitorWindow.focus(); app.focus({ steal: true }); return monitorWindow;
   }
-  const window = monitorWindow = new BrowserWindow({ show: false, width: 1600, height: 900, minWidth: 1000, minHeight: 600, backgroundColor: '#070b11', title: 'RSV Player — Confidence monitor', webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true } });
+  const window = monitorWindow = new BrowserWindow({ show: false, width: 1600, height: 900, minWidth: 1000, minHeight: 600, backgroundColor: '#070b11', title: 'RSV Player — Confidence monitor', webPreferences: { preload:path.join(__dirname,'control-preload.cjs'),backgroundThrottling:false,nodeIntegration: false, contextIsolation: true, sandbox: true } });
   window.once('ready-to-show', () => { if (!quitting) { window.show(); window.focus(); } });
   window.loadURL(`${base}/monitor.html`);
   window.on('closed', () => { if (monitorWindow === window) monitorWindow = null; });
@@ -179,6 +181,7 @@ app.whenReady().then(() => {
   powerBlock = powerSaveBlocker.start('prevent-app-suspension');
   const port = readSettings(settingsFile).port;
   server = createServer({ storage: path.join(app.getPath('userData'), 'project.json'), hardware, settingsFile, actions: { installUpdate: beginInstall, restart: restartApp, performance: () => perfCache || performanceSnapshot() } });
+  controlBridge=installControlBridge({ipcMain,server,hardware,getBase:()=>base,getWindows:()=>[controllerWindow,monitorWindow]});
   server.on('error', error => { dialog.showErrorBox('RSV Player', `Cannot use port ${port}: ${error.message}`); if (!quitting) app.quit(); });
   server.listen(port, '127.0.0.1', () => {
     base = `http://127.0.0.1:${server.address().port}`;
@@ -206,4 +209,4 @@ app.on('window-all-closed', () => {});
 // Deliberately no activate handler: the controller opens only from the menu bar.
 // macOS sends 'activate' during launch, which would otherwise open the window.
 app.on('second-instance',()=>{});
-app.on('before-quit', () => { quitting = true; if (powerBlock !== undefined) powerSaveBlocker.stop(powerBlock); clearInterval(hardwarePoll); hardware.stop(); server?.close(); });
+app.on('before-quit', () => { quitting = true; controlBridge?.close();if (powerBlock !== undefined) powerSaveBlocker.stop(powerBlock); clearInterval(hardwarePoll); hardware.stop(); server?.close(); });

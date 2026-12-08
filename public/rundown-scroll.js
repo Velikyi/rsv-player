@@ -1,0 +1,10 @@
+// Keep native scroll anchoring out of DOM replacement; follow only cursor changes.
+class RundownScroll {
+ constructor({surface,list,transport,button,storage,key,integrated}){Object.assign(this,{surface,list,transport,button,storage,key,integrated});this.follow=storage.getItem(key)!=='false';this.lastSelection=null;this.paintButton();button.onclick=()=>{this.follow=!this.follow;storage.setItem(key,String(this.follow));this.paintButton();if(this.follow)this.reveal();};}
+ paintButton(){this.button.classList.toggle('active',this.follow);this.button.setAttribute('aria-pressed',String(this.follow));this.button.title=this.follow?'Follow selected cue: on':'Follow selected cue: off';}
+ bounds(){const rect=this.integrated?this.surface.getBoundingClientRect():{top:0,bottom:innerHeight};return{top:Math.max(rect.top,this.transport.getBoundingClientRect().bottom)+8,bottom:rect.bottom-8};}
+ capture(){const bounds=this.bounds(),anchor=[...this.list.querySelectorAll('.cue-shell')].find(node=>node.getBoundingClientRect().bottom>bounds.top);return{top:this.surface.scrollTop,anchor:anchor?.dataset.cueId,offset:anchor?anchor.getBoundingClientRect().top-bounds.top:0};}
+ restore(saved,selection){const anchor=saved.anchor&&[...this.list.querySelectorAll('.cue-shell')].find(node=>node.dataset.cueId===saved.anchor);if(anchor)this.surface.scrollTop+=anchor.getBoundingClientRect().top-this.bounds().top-saved.offset;else this.surface.scrollTop=saved.top;const changed=selection!==this.lastSelection;this.lastSelection=selection;if(this.follow&&changed)this.reveal();}
+ reveal(){const selected=this.list.querySelector('.cue-card.selected'),target=selected?.querySelector?.('.lyric-slide.selected')||selected;if(!target)return;const rect=target.getBoundingClientRect(),bounds=this.bounds();if(rect.top<bounds.top||rect.height>bounds.bottom-bounds.top)this.surface.scrollTop+=rect.top-bounds.top;else if(rect.bottom>bounds.bottom)this.surface.scrollTop+=rect.bottom-bounds.bottom;}
+}
+if(typeof module!=='undefined')module.exports={RundownScroll};

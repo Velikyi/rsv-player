@@ -122,7 +122,7 @@ function updateSponsorStatus(){
  }
  for(const row of document.querySelectorAll('[data-sponsor-asset]')){const live=s?.cueId===row.dataset.sponsorCue;row.classList.toggle('media-live',live&&row.dataset.sponsorAsset===entry?.assetId);row.classList.toggle('media-next',live&&row.dataset.sponsorAsset===next?.assetId&&next?.assetId!==entry?.assetId);}
 }
-function sponsorClockFrame(){updateSponsorStatus();requestAnimationFrame(sponsorClockFrame);}requestAnimationFrame(sponsorClockFrame);
+setInterval(()=>{if(!document.hidden)updateSponsorStatus();},100);
 
 function renderImageCue(cue,card){
  card.classList.add('cue-simple-media','cue-image');card.querySelector('.cue-top').append(el('span','VB / STK','cue-route'));
