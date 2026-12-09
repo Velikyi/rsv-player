@@ -5,14 +5,15 @@ const os = require('node:os');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const {MediaLibrary}=require('./media/library.cjs');
+const {exportProjectFiles,importProjectFiles}=require('./project-files.cjs');
 const {mediaRoute}=require('./media/server.cjs');
 const sponsor=require('./sponsor.cjs');
 const { latestRelease, compareVersions, currentVersion } = require('../scripts/update.cjs');
 const { DEFAULT_PORT, defaultSettingsFile, readSettings, writeSettings, validPort } = require('./settings.cjs');
 const { initial, command, restore, persisted, sync } = require('./state.cjs');
-function createServer({ storage, hardware, mediaRoot, actions, settingsFile } = {}) {
+function createServer({ storage, hardware, mediaRoot, actions, settingsFile,publicRoot } = {}) {
   const library=new MediaLibrary(mediaRoot);
-  let state = initial(); const clients = new Set(), root = path.resolve(__dirname, '../public'), appSettingsFile = settingsFile || defaultSettingsFile();
+  let state = initial(); const clients = new Set(), root = publicRoot?path.resolve(publicRoot):path.resolve(__dirname, '../public'), appSettingsFile = settingsFile || defaultSettingsFile();
   let eventLoopLagMs = 0, eventLoopAt = Date.now();
   const eventLoopProbe = setInterval(() => { const now = Date.now(); eventLoopLagMs = Math.max(0, now - eventLoopAt - 1000); eventLoopAt = now; }, 1000);
   eventLoopProbe.unref?.();
@@ -159,6 +160,8 @@ function createServer({ storage, hardware, mediaRoot, actions, settingsFile } = 
     if (Number.isInteger(raw.durationMs) && raw.durationMs >= 1 && raw.durationMs <= 86400000) result.durationMs = raw.durationMs;
     if (typeof raw.autoFollow === 'boolean') result.autoFollow = raw.autoFollow;
     for (const key of ['superSize', 'line1Size', 'line2Size']) if (Number.isFinite(raw[key]) && raw[key] >= 25 && raw[key] <= 200) result[key] = raw[key];
+    if(typeof raw.superBackdropEnabled==='boolean')result.superBackdropEnabled=raw.superBackdropEnabled;
+    if(Number.isFinite(raw.superBackdropOpacity)&&raw.superBackdropOpacity>=0&&raw.superBackdropOpacity<=100)result.superBackdropOpacity=raw.superBackdropOpacity;
     return result;
   }
   async function createProjectBundle(project) {
@@ -198,7 +201,7 @@ function createServer({ storage, hardware, mediaRoot, actions, settingsFile } = 
         timing: structuredClone(state.timing),
         rundownId: active ? state.rundownId : (project.rundowns?.[0]?.id || null),
         selectedId: active ? state.selectedId : null,
-        media
+        media,files:exportProjectFiles(stage,root)
       };
       await fs.promises.writeFile(path.join(stage, 'manifest.json'), JSON.stringify(manifest, null, 2));
       const zipPath = path.join(jobDir, 'project.rsvproj');
@@ -248,6 +251,7 @@ function createServer({ storage, hardware, mediaRoot, actions, settingsFile } = 
       library.assets[id] = asset;
       importedMedia++;
     }
+    importProjectFiles(extract,root);
     library.save();
     const { project, rundownMap, cueMap } = remapImportedProject(manifest.project);
     state.projects.push(project);

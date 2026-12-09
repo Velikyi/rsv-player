@@ -5,7 +5,7 @@ const { createServer } = require('./server.cjs');
 const { Hardware } = require('./hardware.cjs');
 const {installControlBridge}=require('./control-bridge.cjs');
 const { readSettings } = require('./settings.cjs');
-const playerUserData=path.join(app.getPath('appData'),'html-player');app.setName('RSV Player');app.setPath('userData',playerUserData);process.title='RSV Player';
+const playerUserData=process.env.RSV_DATA_HOME||path.join(app.getPath('appData'),'html-player');app.setName('RSV Player');app.setPath('userData',playerUserData);process.title='RSV Player';
 const settingsFile=path.join(playerUserData,'settings.json');
 const hardware = new Hardware();
 
@@ -48,9 +48,10 @@ async function checkForUpdates() {
 }
 
 function beginInstall() {
-  const script = path.join(app.getAppPath(), 'scripts/update.cjs');
-  spawn(process.execPath, [script, '--release', '--auto'], {
-    cwd: app.getAppPath(), detached: true, stdio: 'ignore',
+  const script = path.resolve(__dirname,app.isPackaged?'../scripts/update-app.cjs':'../scripts/update.cjs');
+  const args=app.isPackaged?[script,'--app',path.resolve(process.execPath,'../../..'),'--data',playerUserData]:[script,'--release','--auto'];
+  spawn(process.execPath, args, {
+    cwd: path.resolve(__dirname,'..'), detached: true, stdio: 'ignore',
     env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
   }).unref();
   // Give the HTTP response time to flush before the window disappears.
@@ -180,7 +181,7 @@ app.whenReady().then(() => {
   if(process.platform==='darwin'){app.setActivationPolicy('regular');app.dock.show();const dockIcon=nativeImage.createFromPath(path.resolve(__dirname,'../assets/app-icon.png'));if(!dockIcon.isEmpty())app.dock.setIcon(dockIcon);}
   powerBlock = powerSaveBlocker.start('prevent-app-suspension');
   const port = readSettings(settingsFile).port;
-  server = createServer({ storage: path.join(app.getPath('userData'), 'project.json'), hardware, settingsFile, actions: { installUpdate: beginInstall, restart: restartApp, performance: () => perfCache || performanceSnapshot() } });
+  server = createServer({ storage: path.join(app.getPath('userData'), 'project.json'),mediaRoot:process.env.RSV_MEDIA_DIR,publicRoot:process.env.RSV_PUBLIC_ROOT, hardware, settingsFile, actions: { installUpdate: beginInstall, restart: restartApp, performance: () => perfCache || performanceSnapshot() } });
   controlBridge=installControlBridge({ipcMain,server,hardware,getBase:()=>base,getWindows:()=>[controllerWindow,monitorWindow]});
   server.on('error', error => { dialog.showErrorBox('RSV Player', `Cannot use port ${port}: ${error.message}`); if (!quitting) app.quit(); });
   server.listen(port, '127.0.0.1', () => {

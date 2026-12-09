@@ -1,7 +1,7 @@
 {
   "name": "html-player",
   "productName": "RSV Player",
-  "version": "0.1.39",
+  "version": "0.1.40",
   "private": true,
   "description": "Layered HTML graphics playout for live production",
   "main": "src/main.cjs",
@@ -9,7 +9,7 @@
     "start": "electron .",
     "dev": "node src/server.cjs",
     "build:native": "node scripts/build-native.cjs",
-    "test": "node --test",
+    "test": "node --test test/*.test.cjs",
     "check": "node scripts/check-syntax.cjs",
     "doctor": "node scripts/doctor.cjs",
     "data:export": "node scripts/data-export.cjs",
@@ -19,7 +19,8 @@
     "agent:status": "node scripts/agent-lock.cjs status",
     "update": "node scripts/update.cjs",
     "release": "node scripts/release.cjs",
-    "prepare": "node scripts/setup-repo.cjs"
+    "prepare": "node scripts/setup-repo.cjs",
+    "build:app": "node scripts/build-app.cjs"
   },
   "devDependencies": {
     "electron": "^42.0.0"

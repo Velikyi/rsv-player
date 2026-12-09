@@ -3,6 +3,30 @@
 The repository contains everything needed to build and run the app. Project data
 (state + media) travels separately as one archive, so the repo stays small.
 
+## Downloadable app (recommended on the show Mac)
+
+Download `rsv-player-<version>-mac-arm64.zip` from
+https://github.com/rongsv/rsv-player/releases/latest, unzip it, and move **RSV Player.app**
+to Applications before opening it. Apple Silicon and macOS 13 or later are required.
+The app includes Electron/Node, ffmpeg/ffprobe and their libraries, and the compiled
+DeckLink helper. No npm, Homebrew, Xcode or DeckLink SDK installation is needed.
+Blackmagic Desktop Video must still be installed separately for SDI hardware.
+The build is ad-hoc signed, not notarized; macOS may require approval on first open.
+
+Use **Help → Check for updates** or the update controls in Settings. Packaged updates
+verify the app ZIP checksum and signature, preserve the previous `.app`, replace only
+the application, and relaunch. Projects, media and custom templates stay in
+`~/Library/Application Support/html-player/`, outside the signed application.
+A new GitHub release must be published for the update button to offer a new version.
+
+Project transfer is separate: open the project and choose **Export project**. Import
+that `.rsvproj` on the show Mac when the project is ready. It carries shows, cue data,
+referenced media, template HTML/scripts/styles, fonts and public assets. Importing
+activates the project and clears live outputs, so do it before playback. No project
+or media is included in the downloadable application release.
+
+The remaining instructions describe source/development installations and full backups.
+
 ## What is and is not in git
 
 | In the repo | Not in the repo |
@@ -117,7 +141,8 @@ Publishing a release (from a clean checkout):
 
 ```sh
 # bump "version" in package.json, commit and push first
-npm run release            # creates v<version>, archive and checksum
+npm run build:app          # build the self-contained Apple Silicon app ZIP
+npm run release            # publish app ZIP + checksum and source archive + checksum
 npm run release -- --dry-run
 ```
 
@@ -132,25 +157,9 @@ npm run doctor
 
 Export data before a large update if you want a rollback point.
 
-### Private repository access on the target Mac
+### Repository access
 
-The repo is private, so each deployment Mac needs read access once. A read-only deploy
-key is the least-privilege option:
-
-```sh
-# on the deployment Mac
-ssh-keygen -t ed25519 -C "rsv-player deploy" -f ~/.ssh/rsv_player_deploy -N ""
-
-# add it to the repo from a machine signed in with gh
-gh repo deploy-key add ~/.ssh/rsv_player_deploy.pub --title "Deployment Mac" --allow-read
-
-# clone and keep using the key
-GIT_SSH_COMMAND="ssh -i ~/.ssh/rsv_player_deploy" \
-  git clone git@github.com:rongsv/rsv-player.git "HTML Player"
-git -C "HTML Player" config core.sshCommand "ssh -i ~/.ssh/rsv_player_deploy"
-```
-
-Alternatively install `gh`, run `gh auth login`, and clone over HTTPS.
+The repository is public. Downloading the app or source does not require GitHub authentication.
 
 ## Moving data back out
 

@@ -29,6 +29,9 @@ function main() {
   const outDir = path.join(root, 'tmp', 'release');
   const asset = path.join(outDir, `rsv-player-${version}.tar.gz`);
   const checksum = `${asset}.sha256`;
+  const appAsset=path.join(root,'dist',`rsv-player-${version}-mac-arm64.zip`);
+  const appAssets=fs.existsSync(appAsset)?[appAsset,appAsset+'.sha256']:[];
+  if(appAssets.length&&!fs.existsSync(appAsset+'.sha256'))throw Error('The app asset needs its checksum');
 
   const status = spawnSync('git', ['status', '--porcelain'], { cwd: root, encoding: 'utf8' });
   if (status.stdout.trim()) throw new Error('Commit or stash changes before publishing a release');
@@ -50,7 +53,7 @@ function main() {
   const gh = ghBinary();
   const existing = spawnSync(gh, ['release', 'view', tag], { cwd: root, stdio: 'ignore' });
   if (existing.status === 0) throw new Error(`Release ${tag} already exists; bump the version first`);
-  run(gh, ['release', 'create', tag, asset, checksum, '--title', tag, '--generate-notes']);
+  run(gh, ['release', 'create', tag, asset, checksum,...appAssets, '--title', tag, '--generate-notes']);
   console.log(`Released https://github.com/rongsv/rsv-player/releases/tag/${tag}`);
 }
 
