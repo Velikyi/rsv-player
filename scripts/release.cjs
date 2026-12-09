@@ -30,6 +30,7 @@ function main() {
   const asset = path.join(outDir, `rsv-player-${version}.tar.gz`);
   const checksum = `${asset}.sha256`;
   const appAsset=path.join(root,'dist',`rsv-player-${version}-mac-arm64.zip`);
+  if(!dryRun&&!fs.existsSync(appAsset))throw Error('Run npm run build:app before publishing a release');
   const appAssets=fs.existsSync(appAsset)?[appAsset,appAsset+'.sha256']:[];
   if(appAssets.length&&!fs.existsSync(appAsset+'.sha256'))throw Error('The app asset needs its checksum');
 

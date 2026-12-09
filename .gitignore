@@ -4,7 +4,7 @@ dist/
 
 # Project data (move with npm run data:export / data:import)
 .local/
-media/
+/media/
 artifacts/
 tmp/
 

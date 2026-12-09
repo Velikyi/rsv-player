@@ -129,7 +129,7 @@ function backupSource() {
   const file = path.join(dir, `rsv-player-${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}.tar.gz`);
   const result = spawnSync('/usr/bin/tar', [
     '-czf', file, '-C', root,
-    '--exclude', 'node_modules', '--exclude', '.local', '--exclude', 'media',
+    '--exclude', 'node_modules', '--exclude', '.local', '--exclude', './media',
     '--exclude', 'native/bin', '--exclude', 'tmp', '--exclude', '.git', '.',
   ], { stdio: 'inherit' });
   if (result.status !== 0) throw new Error('Could not back up the current source');
@@ -156,7 +156,7 @@ function applyArchive(archive) {
     const backup = backupSource();
     const synced = spawnSync('/usr/bin/rsync', [
       '-a',
-      '--exclude', '.git', '--exclude', '.local', '--exclude', 'media', '--exclude', 'artifacts',
+      '--exclude', '.git', '--exclude', '.local', '--exclude', '/media/', '--exclude', 'artifacts',
       '--exclude', 'tmp', '--exclude', 'node_modules', '--exclude', 'native/bin', '--exclude', '.agents',
       '--exclude', 'public/templates', '--exclude', 'public/assets',
       `${source}/`, `${root}/`,

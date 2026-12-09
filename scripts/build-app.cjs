@@ -33,6 +33,8 @@ function buildApp(out=path.join(root,'dist')){
  const resources=path.join(appPath,'Contents/Resources'),code=path.join(resources,'app');fs.mkdirSync(code,{recursive:true});
  const files=run('git',['ls-files','-z'],{cwd:root}).split('\0').filter(Boolean);
  for(const file of files){if(file.startsWith('test/')||file.startsWith('.githooks/'))continue;if(!fs.existsSync(path.join(root,file))||!fs.statSync(path.join(root,file)).isFile())continue;const target=path.join(code,file);fs.mkdirSync(path.dirname(target),{recursive:true});fs.copyFileSync(path.join(root,file),target);}
+ // Include the runtime tree even if a local ignore rule hid nested code.
+ fs.cpSync(path.join(root,'src'),path.join(code,'src'),{recursive:true});
  const pkg=JSON.parse(fs.readFileSync(path.join(root,'package.json')));pkg.main='src/packaged-main.cjs';fs.writeFileSync(path.join(code,'package.json'),JSON.stringify(pkg,null,2));
  fs.mkdirSync(path.join(code,'native/bin'),{recursive:true});fs.copyFileSync(path.join(root,'native/bin/html-player-decklink'),path.join(code,'native/bin/html-player-decklink'));fs.chmodSync(path.join(code,'native/bin/html-player-decklink'),0o755);
  const tools=bundleTools(path.join(resources,'tools'));

@@ -2,7 +2,11 @@
 
 HTML graphics and sponsor/media playout server with independent GFX and VB outputs. Blackmagic Desktop Video provides graphics key/fill and full-frame sponsor/STK video with embedded audio.
 
-## Start
+## Download the Mac app
+
+Download the Apple Silicon app ZIP from [GitHub Releases](https://github.com/rongsv/rsv-player/releases/latest), unzip it and move **RSV Player.app** to Applications. It includes the runtime, native helper and media tools. Blackmagic Desktop Video is the only separate requirement for SDI hardware. Future versions install from the app’s update button; projects and media are preserved and transferred separately when ready. See [deployment instructions](docs/deployment.md).
+
+## Start from source
 
 Double-click **Start Server.command**. It starts the native host and web server in the background, with the RSV Player icon in the macOS menu bar and Dock and **no startup window**. From the menu bar icon, choose **Show app** for the built-in controller or **Open in browser** for your default browser. Closing the controller hides it; outputs keep running. Use **Quit RSV Player** in the menu to stop the server. Requires `npm install` and `npm run build:native` once. The native helper is already built on this Mac. macOS Desktop Video drivers must be installed.
 
